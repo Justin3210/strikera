@@ -4,7 +4,7 @@
   "short_name": "裂空",
   "lang": "zh-CN",
   "description": "五张地图，三种对战模式。支持人机对局、自由探图和联机。",
-  "start_url": "./?v=8-160503",
+  "start_url": "./?v=8-46B6F8",
   "scope": "./",
   "display": "standalone",
   "display_override": [
