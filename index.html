@@ -1,124 +1,99 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self'; connect-src wss://strike-era.justinfydxyz.workers.dev; style-src 'unsafe-inline'; script-src 'sha256-wqXqkWp0U/4mYq44oY5Gem7UPiqYGhuSh18Zs4vX6vU='; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#141918">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; script-src 'sha256-aFj8U9Vnd4WN4lAiTr5aqvyeqcGm1Srh1JvB4EEgjYU='; connect-src https://strike-era.justinfydxyz.workers.dev; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./se8/icon-192.png">
-<meta name="theme-color" content="#1a201d">
-<title>STRIKE ERA · 维护</title>
+<title>STRIKE ERA · 维护进度</title>
 <style>
-:root{color-scheme:dark;--ink:#f4f2ec;--slate:#151916;--mute:#b3bab1;--orange:#ffb95f;--line:#363c36}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(158deg,#222820 0%,#111412 72%);color:var(--ink);font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;display:grid;min-height:100vh;min-height:100dvh;place-items:center;padding:22px}
-main{width:min(450px,100%)}header,.row,footer{display:flex;align-items:center;justify-content:space-between}
-header{margin-bottom:18px}strong{font:italic 900 22px Arial;letter-spacing:-1px}em{color:var(--orange)}header span{font-size:13px;color:var(--mute);letter-spacing:.16em}
-article{border:1px solid var(--line);border-top:3px solid var(--orange);background:var(--slate);padding:clamp(22px,5.5vw,34px);box-shadow:0 16px 58px #0003}
-[hidden]{display:none!important}.row{font-size:14px;color:var(--mute);padding-bottom:15px;border-bottom:1px solid var(--line)}.row b{font:600 16px ui-monospace,monospace;color:var(--ink)}
-h1{line-height:1.3;margin:22px 0 10px;font-size:28px;letter-spacing:.015em}p{margin:0;color:var(--mute);font-size:15px;overflow-wrap:anywhere}
-button{width:100%;margin:24px 0 0;padding:14px;background:var(--orange);color:#221909;font:700 17px/1.4 system-ui;cursor:pointer;border:0;border-radius:3px}button:hover{filter:brightness(1.07)}button:disabled{cursor:wait;opacity:.58}button:focus-visible{outline:2px solid white;outline-offset:4px}
-footer{margin-top:16px;font-size:13px;color:var(--mute);gap:10px}i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);margin-right:8px}main[data-state=ok]{--orange:#9edaac}main[data-state=error]{--orange:#ffa282}#version{font:12px monospace;letter-spacing:.06em}
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#f0f2ee;background:#101414;--warm:#ffae54;--accent:var(--warm)}
+body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:22px;background:radial-gradient(ellipse at 75% 18%,#32403c66,transparent 68%),linear-gradient(145deg,#1a211f,#131917 60%,#101313)}
+main{width:min(100%,480px)}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 0 20px}
+.logo{font:italic 1000 26px/.88 Arial,sans-serif;letter-spacing:-1.3px}
+.logo b{color:var(--warm)}
+.version{font:700 12px monospace;color:#ced4ca;letter-spacing:.1em}
+article{background:#1d2422;border:1px solid #44504b;border-radius:5px;box-shadow:0 12px 40px #0002;padding:clamp(21px,6vw,34px);position:relative;overflow:hidden}
+article:before{content:"";position:absolute;left:0;top:0;width:100%;height:3px;background:var(--accent)}
+.label{font-size:13px;color:var(--accent);font-weight:650}
+.label:before{content:"";display:inline-block;background:var(--accent);width:8px;height:8px;border-radius:100%;margin-right:9px;vertical-align:1px}
+time{font:12px ui-monospace,monospace;color:#b9c6be}
+h1{font-size:clamp(24px,6vw,32px);letter-spacing:.015em;line-height:1.3;margin:22px 0 10px}
+p{font-size:15px;color:#c5cdc8;min-height:3.35em;margin:0}
+button{color:#19211d;background:#eef1eb;cursor:pointer;border:0;border-radius:3px;font:700 16px system-ui;width:100%;padding:14px 12px;margin:25px 0 0;min-height:49px}
+button:hover{background:white}
+button:disabled{opacity:.75}
+footer{margin-top:16px;font-size:12px;color:#a4ada8;flex-wrap:wrap}
+a{color:#d6ddd6;text-underline-offset:4px}
+[data-mode="ok"]{--accent:#98deb0}
+[data-mode="warn"]{--accent:#ffad85}
 </style>
 </head>
 <body>
-<main id="main">
-<header><strong>STRIKE <em>ERA</em></strong><span>维护中心</span></header>
+<main id="card">
+<header><div class="logo">STRIKE <b>ERA</b></div><span class="version">V9 &nbsp; / &nbsp; 维护进度</span></header>
 <article>
-<div class="row" id="account" hidden><span>指定账号</span><b>justin</b></div>
-<div aria-live="polite" aria-atomic="true">
-<h1 id="title">网站维护中</h1>
-<p id="info">游戏暂时关闭，请稍后再来。</p>
+<div class="line"><span class="label" id="tag">连接中</span><time id="time"></time></div>
+<div role="status" aria-live="polite">
+<h1 id="title">正在查询服务器</h1>
+<p id="copy">等待服务器返回本次维护结果。</p>
 </div>
-<button type="button" id="action" hidden>清空 justin</button>
+<button id="refresh" type="button">刷新状态</button>
 </article>
-<footer><span><i></i><span id="status">维护中</span></span><span id="version"></span></footer>
+<footer><span id="hint">每 20 秒自动更新</span><a href="https://strike-era.justinfydxyz.workers.dev/v9-status" rel="noreferrer noopener" target="_blank">查看服务器回执 ↗</a></footer>
 </main>
 <script>
-(async()=>{
-"use strict";
-const by=id=>document.getElementById(id),btn=by("action");
-const secret=location.hash.slice(1);
-if(location.hash)history.replaceState(null,"",location.pathname+location.search);
-if(location.origin==="https://justin3210.github.io"&&/^\/strikera\/(?:index\.html)?$/.test(location.pathname)&&"serviceWorker" in navigator)
- navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{});
-if(window!==top || location.origin!=="https://justin3210.github.io" || !/^\/strikera\/(?:index\.html)?$/.test(location.pathname)||!/^[a-f0-9]{64}$/.test(secret))return;
-const panel=(t,info,st,mode="",button="",handler=null)=>{
-  by("main").dataset.state=mode;by("title").textContent=t;by("info").textContent=info;
-  by("status").textContent=st;btn.textContent=button;btn.hidden=!button;btn.disabled=!handler;btn.onclick=handler
+(()=>{
+'use strict';
+const el=id=>document.getElementById(id);
+const root='https://strike-era.justinfydxyz.workers.dev/v9-status';
+const labels={
+ pending:['','正在维护','等待服务器执行','自动任务已部署。请等待服务器确认，无需重复上传。'],
+ cleared:['ok','服务器已确认','清空完成','本次清空已完成，不会重复执行。正式游戏网页恢复后即可重新注册。'],
+ absent:['ok','任务已结束','未找到原账号','执行时该账号不存在。任务已结束，不会删除之后注册的账号。'],
+ prior:['ok','服务器已确认','先前已完成维护','本次没有重复清空。请等待正式游戏网页恢复。'],
+ mismatch:['warn','未执行','账号配置不匹配','服务器停止了本次维护，账号未被清空。'],
+ conflict:['warn','未执行','账号状态异常','服务器停止了本次维护，账号未被清空。'],
+ expired:['warn','未确认','自动任务已过期','没有收到完成回执，请检查服务器部署记录。'],
+ waiting:['','等待部署','还没有收到确认','服务器可能正在部署。单独上传网页不会启动服务器任务。'],
+ offline:['warn','等待连接','还没有收到确认','服务器可能还在部署，或当前网络无法连接。此页会自动重试。']
 };
-by("account").hidden=false;
-panel("正在检查","只检查服务器状态，不会清空账号。","正在连接");
-const host="strike-era.justinfydxyz.workers.dev",store="rift1.",device=store+"device6."+host,accountList=store+"saved9."+host;
-const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),c=>c.toString(16).padStart(2,"0")).join("");
-let restore="与服务器配套的正式网页";
-const [id,claim]=await Promise.all([sha(secret),sha("strike:browser:"+secret)]);
-const grant=claim.slice(0,32);
-function checkStorage(){const k="strike-maintenance-"+id.slice(0,12);try{localStorage.setItem(k,"1");if(localStorage.getItem(k)!=="1")return false;localStorage.removeItem(k);return true}catch{return false}}
-function setupBrowser(){
-  if(!checkStorage())throw Error("storage");
-  localStorage.setItem(device,JSON.stringify(grant));
-  if(JSON.parse(localStorage.getItem(device))!==grant)throw Error("blocked");
-  document.cookie="seDevice="+grant+"; Path=/; Max-Age=31536000; SameSite=Strict; Secure";
-  try{
-    const names=JSON.parse(localStorage.getItem(accountList)||"[]");
-    if(Array.isArray(names))localStorage.setItem(accountList,JSON.stringify(names.filter(x=>x?.name!=="justin")));
-  }catch{}
-  if(localStorage.getItem(store+"lastName")==='"justin"')localStorage.removeItem(store+"lastName");
-  localStorage.removeItem(store+"hasRegistered");
+let busy=false,timer=0;
+function view(s){
+ const [mode,tag,title,copy]=labels[s];
+ el('card').dataset.mode=mode;
+ el('tag').textContent=tag;el('title').textContent=title;el('copy').textContent=copy;
+ el('time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+ const again=['pending','waiting','offline'].includes(s);
+ el('hint').textContent=again?'每 20 秒自动更新':'查询状态不会修改账号';
+ if(again)timer=setTimeout(check,20000);
 }
-let checking=false,changing=false,retries=0;
-function request(mode){
-  return new Promise(resolve=>{
-    let closed=false,sent=false,s;
-    const finish=r=>{if(closed)return;closed=true;clearTimeout(timer);if(s){s.onclose=s.onmessage=s.onerror=null;try{s.close()}catch{}}resolve(r)};
-    const timer=setTimeout(()=>finish("offline"),9500);
-    try{s=new WebSocket("wss://"+host+"/ws")}catch{return finish("offline")}
-    s.onerror=s.onclose=()=>finish("offline");
-    s.onmessage=event=>{
-      let data;try{data=JSON.parse(event.data)}catch{return}
-      if(data?.op==="hello"&&!sent){
-        if(data.once!==id.slice(0,16))return finish("waiting");
-        const ver=Number(data.version);
-        if(![9,11,12,13,14].includes(ver))return finish("waiting");
-        by("version").textContent="服务器 V"+ver;restore=ver===9?"V9 或 V9.1":ver===11?"V11 或 V11.1":"V"+ver;
-        sent=true;
-        s.send(JSON.stringify({op:"seOnce",do:mode,key:secret}));
-      }else if(sent&&data?.op==="seOnceResult")finish(data.status)
-    }
-  });
+async function check(){
+ if(busy)return;
+ clearTimeout(timer);busy=true;el('refresh').disabled=true;
+ const c=new AbortController(), timeout=setTimeout(()=>c.abort(),8000);
+ try{
+  const r=await fetch(root+'?check='+Date.now(),{signal:c.signal,cache:'no-store',credentials:'omit',redirect:'error'});
+  if(!r.ok)throw Error('offline');
+  const t=await r.text(), k=r.headers.get('x-se-v9');
+  const v=t.startsWith('STRIKE ERA  /  V9\n') && Object.prototype.hasOwnProperty.call(labels,k);
+  view(v?k:'waiting');
+ }catch{view('offline')}
+ finally{clearTimeout(timeout);busy=false;el('refresh').disabled=false}
 }
-const check=()=>run(false);
-async function run(change){
-  if(checking)return;
-  if(!checkStorage())return panel("请允许保存网站数据","在普通浏览器窗口中允许本网站使用本地存储，然后重新检查。","等待浏览器授权","error","重新检查",check);
-  checking=true;
-  if(change){changing=true;panel("正在清空","等待服务器确认。请暂时保留这个页面。","正在执行","","正在清空…")}
-  else panel("正在检查",changing?"只查询上次操作的结果，不会重复清空。":"正在确认服务器是否就绪。","正在连接");
-  const r=await request(change?"clear":"status");
-  checking=false;
-  if(r==="reserved"){
-    try{setupBrowser()}catch{return panel("已清空，尚未绑定浏览器","请允许网站保存数据，然后重试绑定。不会再次清空。","等待本机保存","error","重试绑定",check)}
-    return panel("清空完成","已为你保留 justin。先移走维护包，再上传 "+restore+" 正式网站 ZIP。在此浏览器点「注册」，用 justin 设置新密码。注册前请勿清除网站数据或更换服务器。","服务器已确认","ok")
-  }
-  if(r==="done")return panel("已重新注册","本次维护已结束，清空按钮已经失效。","操作已完成","ok");
-  if(r==="ready"){
-    changing=false;retries=0;
-    return panel("清空游戏账号","点击后将清除 justin 的旧密码、段位、战绩、资产和好友关系。此操作无法在这里撤销。同一浏览器的其他账号可能需要重新登录。","已验证本机授权","","清空 justin",()=>run(true))
-  }
-  if(r==="online")return panel("账号仍在线","请先关闭所有登录了 justin 的游戏窗口。账号尚未清空。","暂未执行","error","重新检查",check);
-  if(r==="missing")return panel("没找到 justin","这台服务器没有该账号。未改动数据。","未执行","error");
-  if(r==="owner")return panel("官方账号不匹配","服务器指定的官方账号与 justin 不同。未改动数据。","未执行","error");
-  if(r==="expired"||r==="locked"||r==="denied")return panel("授权不可用","请使用最初运行启动工具的电脑。此页面无法执行清空。","操作被阻止","error");
-  if((r==="waiting"||r==="offline")&&++retries<=15){
-    panel(r==="waiting"?"等候服务器发布":"正在重连",changing?"还没有收到结果，只会重新查询。":"页面就绪后才会显示清空按钮。请保持页面打开。","自动检查中");
-    return setTimeout(check,4000)
-  }
-  return panel("尚未确认结果",r==="waiting"?"请检查 Cloudflare 的部署状态。":"请确认可以连接游戏服务器，再查询操作结果。","等待连接","error","重新检查",()=>{retries=0;check()})
-}
-await check();
-})().catch(()=>{document.getElementById("action").hidden=true;document.getElementById("title").textContent="暂时无法确认";document.getElementById("info").textContent="请回到电脑重新运行启动程序，检查服务器状态。"});
+el('refresh').onclick=check;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+window.addEventListener('online',check);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+check();
+})();
 </script>
 </body>
 </html>
