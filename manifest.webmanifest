@@ -1,19 +1,20 @@
 {
   "id": "./",
-  "name": "STRIKE ERA · 维护中",
+  "name": "STRIKE ERA · 裂空",
   "short_name": "裂空",
   "lang": "zh-CN",
-  "description": "STRIKE ERA 临时维护与状态查询",
-  "start_url": "./?maintenance=9",
+  "description": "七张地图，三种对战模式。支持人机对局、自由探图和联机。",
+  "start_url": "./?v=15-74D625",
   "scope": "./",
   "display": "standalone",
   "display_override": [
+    "fullscreen",
     "standalone"
   ],
-  "background_color": "#151916",
-  "theme_color": "#1a201d",
+  "background_color": "#081722",
+  "theme_color": "#0c1b26",
   "categories": [
-    "utilities"
+    "games"
   ],
   "icons": [
     {
