@@ -11,3 +11,8 @@
   Cache-Control: no-cache
 /manifest.webmanifest
   Cache-Control: no-cache
+
+/link.html
+  Cache-Control: no-store
+/link
+  Cache-Control: no-store
