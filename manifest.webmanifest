@@ -1,10 +1,10 @@
 {
   "id": "./",
-  "name": "STRIKE ERA · 裂空",
+  "name": "STRIKEERA · 裂空",
   "short_name": "裂空",
   "lang": "zh-CN",
   "description": "九张地图，三种对战模式。支持人机对局、自由探图和联机。",
-  "start_url": "./?v=16-BF51FA",
+  "start_url": "./?v=17-7CC8EF",
   "scope": "./",
   "display": "standalone",
   "display_override": [
