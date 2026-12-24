@@ -1,53 +1,24 @@
-// Create one encoder per outgoing browser WebSocket. Call only on messages
-// selected for delivery. A dropped delta needs the next periodic full state.
-export function createEncoder() {
-  const period = 15
-  let prior = null, frame = 0
-  return function encode(packet) {
-    const out = { ...packet }
-    if (['start', 'finish', 'left', 'hello'].includes(packet.op)) {
-      prior = null
-      frame = 0
+// Ordered WebSocket stream. Maintain one baseline per real socket, and a fresh
+// key frame once a second. Omitted snapshots never advance that baseline.
+export function encode(peer,msg) {
+  if(msg.op==='start'){peer.prev21=null;peer.frame21=0}
+  if(msg.op!=='s')return JSON.stringify(msg);
+  const prev=peer.prev21, list=msg.s.list;
+  const rows=list.map(row=>row.map(v=>v&&typeof v==='object'?JSON.stringify(v):v));
+  peer.prev21=rows;
+  const seq=++peer.frame21;
+  if(!prev||seq%15===1||msg.s.winner>=0||rows.length!==prev.length||
+    rows.some((row,i)=>row[0]!==prev[i][0]||row.length!==58||prev[i].length!==58||row[24]!==prev[i][24]))
+    return JSON.stringify({...msg,frame21:seq});
+  const data=rows.map((row,i)=>{
+    let lo=0,hi=0;
+    const values=[];
+    for(let j=0;j<row.length;j++){
+      if(prev[i][j]===row[j])continue;
+      if(j<29)lo|=1<<j;else hi|=1<<(j-29);
+      values.push(list[i][j])
     }
-    if (packet.op !== 's') return out
-    const rows = packet.s?.list
-    if (packet.frame21 || packet.delta21 || !Array.isArray(rows) || !rows.length ||
-        rows.some(row => !Array.isArray(row) || row.length > 58)) {
-      // A different upstream may already have encoded its own wire format.
-      prior = null
-      return out
-    }
-    const wire = JSON.stringify(rows)
-    if (wire.length < 160) {
-      prior = null
-      return out
-    }
-    // Game.state() reuses mutable equipment arrays. Save exactly what JSON
-    // transmits, including nulls in place of missing or non-finite values.
-    const next = JSON.parse(wire)
-    const old = prior
-    prior = next
-    if (frame >= 0x7fffffff) frame = 0
-    out.frame21 = ++frame
-    delete out.delta21
-    if (!old || (frame - 1) % period === 0 || old.length !== next.length ||
-        next.some((row, i) => row.length !== old[i].length || row[0] !== old[i][0])) return out
-
-    const patches = next.map((row, i) => {
-      const patch = [0, 0], base = old[i]
-      for (let k = 0; k < row.length; k++) {
-        const value = row[k], previous = base[k]
-        if (value === previous || (value && previous && typeof value === 'object' &&
-            typeof previous === 'object' && JSON.stringify(value) === JSON.stringify(previous))) continue
-        patch[k < 29 ? 0 : 1] |= 1 << (k % 29)
-        patch.push(rows[i][k])
-      }
-      return patch
-    })
-    // Keep a full frame on scene changes when masks and metadata would cost more.
-    if (JSON.stringify(patches).length + 32 + String(frame).length >= wire.length) return out
-    out.s = { ...packet.s, list: patches }
-    out.delta21 = true
-    return out
-  }
+    return [lo,hi,...values]
+  });
+  return JSON.stringify({...msg,frame21:seq,delta21:true,s:{...msg.s,list:data}})
 }

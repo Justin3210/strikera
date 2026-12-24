@@ -1,237 +1,336 @@
-// StrikeEra V21-R1. Only account/lobby traffic and score reports need the Worker
-// when all players are on this replica. No credentials are stored on disk here.
-import { createServer } from 'node:http'
-import { readFileSync, readdirSync, lstatSync } from 'node:fs'
-import { extname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createHash, randomBytes } from 'node:crypto'
-import { createEncoder } from './codec.mjs'
-import { WebSocket, WebSocketServer } from 'ws'
-import { createMatches } from './match.mjs'
+// V29. No shared gateway configured: relay the public game socket to the official Worker.
+import http from 'node:http';
+import {randomBytes,createHash,createHmac} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {dirname,extname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {WebSocketServer,WebSocket} from 'ws';
+import {Hub,equipment26} from './game.mjs';
+import {encode} from './codec.mjs';
+import {Link21} from './channel.mjs';
 
-const root = fileURLToPath(new URL('.', import.meta.url))
-const host = 'strike-era.justinfydxyz.workers.dev'
-const official = 'wss://' + host + '/ws'
-const maxPayload = 3 * 1024 * 1024
-// Static serving for the user's existing offline V22 file. Fixed offsets in
-// SE_INDEX must survive the change of WebSocket hostname, including in ranges.
-export function assets(dir) {
-  const out=new Map()
-  for (const name of ['index.html','link.html']) {
-    const path=join(dir,name)
-    if (!lstatSync(path).isFile()) throw Error('Not a regular file')
-    const raw=readFileSync(path)
-    if(name==='index.html') {
-      const meta=JSON.parse(raw.subarray(0,130000).toString().match(/window\.SE_INDEX=(\{.*?\});/)?.[1]||'null')
-      if(!meta || !raw.subarray(meta.start,meta.start+50).toString().startsWith('<script type="application/x-se" id="se0">') ||
-          !raw.includes("window.RIFT_SERVER='wss://'+location.host+'/ws?v=21';"))
-        throw Error('Incorrect client build or offsets')
-      let pos=meta.start,id=0
-      for(const [name,size,sha,parts] of meta.files){
-        const hash=createHash('sha256')
-        let total=0
-        for(const unused of parts) {
-          const prefix='<script type="application/x-se" id="se'+id+'">'
-          const suffix='</script><script>SE.take('+id+')</script>\n'
-          const length=4*Math.ceil(Math.min(meta.block,size-total)/3)
-          if(raw.subarray(pos,pos+prefix.length).toString()!==prefix) throw Error('Block start '+id)
-          pos+=prefix.length
-          const bytes=Buffer.from(raw.subarray(pos,pos+length).toString(),'base64')
-          hash.update(bytes);total+=bytes.length;pos+=length
-          if(raw.subarray(pos,pos+suffix.length).toString()!==suffix) throw Error('Block end '+id)
-          pos+=suffix.length;id++
-        }
-        if (hash.digest('hex')!==sha || total!==size) throw Error('Integrity: '+name)
-      }
-      if(!raw.toString('utf8',pos).trimEnd().endsWith('</html>')) throw Error('Incomplete document')
-    }
-    const etag='W/"'+createHash('sha256').update(raw).digest('hex')+'"'
-    out.set('/'+name,{raw,etag,type:'text/html; charset=utf-8',cache:name==='link.html'?'no-store':'no-cache'})
-  }
-  return out
+const root=dirname(fileURLToPath(import.meta.url));
+const KEY=(process.env.MATCH_BRIDGE_KEY||'').trim();
+const configured=/^[a-f0-9]{64}$/.test(KEY);
+const region=process.env.RAILWAY_REPLICA_REGION||process.env.RAILWAY_REGION||'local';
+const target="wss://strike-era.justinfydxyz.workers.dev/gateway21";
+const port=Number(process.env.PORT||8080);
+const files=new Map(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json','.bin':'application/octet-stream','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.jpeg':'image/jpeg','.txt':'text/plain; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.ogg':'audio/ogg','.mp3':'audio/mpeg','.wasm':'application/wasm'};
+for(const name of ["index.html","check.html","link.html","manifest.webmanifest","sw.js"]){
+  const ext=extname(name),mime=types[ext];if(!mime)continue;
+  const data=readFileSync(join(root,name)),z=['.html','.js','.webmanifest','.json','.css','.txt'].includes(ext)?gzipSync(data,{level:6}):null;
+  const etag='W/"'+createHash('sha256').update(data).digest('hex').slice(0,24)+'"';
+  files.set('/'+name,{mime,data,z,etag})
 }
-
-function respondFile(req,res,asset){
-  if(!asset) return res.writeHead(404).end()
-  const {raw,etag,type,cache}=asset
-  res.setHeader('Cache-Control',cache)
+let accounts=configured?'standby':'forwarded',lastFail=0,quietAt=0,connecting,channel,instance,ever=false,attempt=0,again=0;
+const online=new Map();let counter=0;
+const small=(res,status,v)=>{res.writeHead(status,{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(v))};
+const relays=new Set();let recent29,checked29=0;
+function forward29(client,origin){
+  const remote=new WebSocket('wss://strike-era.justinfydxyz.workers.dev/ws?v=21',{
+    origin,handshakeTimeout:7000,followRedirects:false,perMessageDeflate:false,maxPayload:8*1024*1024
+  })
+  let ready=false,stopped=false,last=Date.now(),start=last,count=0,bulk=0
+  const limit=setTimeout(()=>close(1013),8000)
+  const beat=setInterval(()=>{if(Date.now()-last>45000)close(1001)},5000)
+  relays.add(close)
+  function close(code=1000){
+    if(stopped)return
+    stopped=true
+    clearInterval(beat);clearTimeout(limit);relays.delete(close)
+    for(const s of [client,remote]){
+      if(s.readyState===WebSocket.OPEN)s.close(code)
+      else if(s.readyState===WebSocket.CONNECTING)s.terminate()
+      if(s.readyState!==WebSocket.CLOSED)setTimeout(()=>s.terminate(),1300).unref()
+    }
+  }
+  function send(ws,raw){
+    if(ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>4*1024*1024)return close(1013)
+    ws.send(raw,{binary:false},err=>{if(err)close(1011)})
+  }
+  for(const s of [client,remote]){
+    s.on('error',()=>close(1011))
+    s.on('close',()=>close())
+  }
+  remote.on('message',(raw,bin)=>{
+    if(stopped)return
+    try{
+      const m=JSON.parse(raw.toString())
+      if(bin||typeof m?.op!=='string'||m.op.startsWith('bridge:'))return close(1002)
+      if(!ready){
+        if(m.op!=='hello'||m.version!==21||!(m.release>=29)||m.bridge)return close(1002)
+        clearTimeout(limit);ready=true
+        if(m.route!=='cloudflare')raw=JSON.stringify({...m,route:'cloudflare'})
+      }else if(m.op==='hello')return close(1002)
+      send(client,raw)
+    }catch{close(1002)}
+  })
+  client.on('message',(raw,bin)=>{
+    if(stopped)return
+    if(!ready||bin)return close(1008)
+    try{
+      const now=Date.now()
+      if(now-start>=1000){start=now;count=0;bulk=0}
+      if(++count>85||(bulk+=raw.length)>3000000)return close(1008)
+      const m=JSON.parse(raw.toString())
+      if(typeof m?.op!=='string'||m.op.startsWith('bridge:')||m.op==='hello')return close(1008)
+      if(raw.length>65536&&!(m.op==='portal'&&m.action==='feedback'))return close(1009)
+      if(m.op==='ping'&&(!Number.isFinite(m.at)||m.at<0))return
+      last=now
+      send(remote,raw)
+    }catch{close(1007)}
+  })
+}
+function status29(){
+  return {service:'strike-era',build:'V29',version:21,protocol:21,release:29,region,
+    bridge:configured,route:configured?'railway':'cloudflare',accounts}
+}
+async function check29(){
+  // The gateway is deliberately idle until its first client. /health and
+  // /healthz describe this process. /ready checks the actual upstream.
+  if(configured)return accounts==='connected'?'ready':accounts
+  if(!recent29||Date.now()-checked29>5000){
+    checked29=Date.now()
+    const get=async url=>{
+      const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(4500)})
+      if(!r.ok)throw Error()
+      return (await r.text()).trim()
+    }
+    recent29=Promise.all([get('https://strike-era.justinfydxyz.workers.dev/version?v=21'),
+      get('https://strike-era.justinfydxyz.workers.dev/version')]).then(([protocol,release])=>{
+      const v=/^STRIK(?:E|EE)RA V(\d+)$/i.exec(release)
+      return /^STRIKE\s*ERA V21\b/i.test(protocol)&&v&&Number(v[1])>=29?'ready':'wrong-service'
+    }).catch(()=>'unavailable')
+  }
+  return recent29
+}
+function serve29(req,res,path){
+  const f=files.get(path==='/'?'/index.html':path==='/link'?'/link.html':path==='/check'?'/check.html':path)
+  if(!f)return small(res,404,{error:'not found'})
+  res.setHeader('Content-Type',f.mime)
+  res.setHeader('Cache-Control',/\/(link|check)(\.html)?$/.test(path)?'no-store':'no-cache, no-transform')
   res.setHeader('Accept-Ranges','bytes')
-  res.setHeader('Content-Type',type)
-  res.setHeader('ETag',etag)
-  if(cache!=='no-store' && req.headers['if-none-match']===etag)return res.writeHead(304).end()
-  let data=raw, code=200
-  if(req.headers.range && !req.headers['if-range'] && req.method==='GET'){
-    const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
-    const a=m?.[1]?Number(m[1]):Math.max(0,raw.length-Number(m?.[2]))
-    const b=m?.[1]&&m?.[2]?Math.min(Number(m[2]),raw.length-1):raw.length-1
-    if(!m||!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a>b||a>=raw.length)
-      return res.writeHead(416,{'Content-Range':'bytes */'+raw.length}).end()
-    res.setHeader('Content-Range','bytes '+a+'-'+b+'/'+raw.length)
-    code=206
-    data=raw.subarray(a,b+1)
+  res.setHeader('ETag',f.etag)
+  res.setHeader('Vary','Accept-Encoding')
+  if(req.headers['if-none-match']===f.etag){res.writeHead(304);return res.end()}
+  const range=req.method==='GET'&&!req.headers['if-range']&&req.headers.range
+  const zip=!range&&f.z&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
+  let body=zip?f.z:f.data
+  if(zip)res.setHeader('Content-Encoding','gzip')
+  if(range){
+    const m=/^bytes=(\d*)-(\d*)$/.exec(range),len=body.length
+    const a=m?.[1]?Number(m[1]):Math.max(0,len-Number(m?.[2]))
+    const b=m?.[1]&&m[2]?Math.min(len-1,Number(m[2])):len-1
+    if(!m||(!m[1]&&!m[2])||!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a>b||a>=len)
+      return res.writeHead(416,{'Content-Range':'bytes */'+len}).end()
+    res.statusCode=206;res.setHeader('Content-Range','bytes '+a+'-'+b+'/'+len)
+    body=body.subarray(a,b+1)
   }
-  res.setHeader('Content-Length',data.length)
-  res.writeHead(code).end(req.method==='HEAD'?undefined:data)
+  res.setHeader('Content-Length',body.length)
+  res.end(req.method==='HEAD'?undefined:body)
 }
-
-
-function reject(socket, status) {
-  if (socket.writable) socket.end('HTTP/1.1 '+status+' Rejected\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
-  else socket.destroy()
-}
-
-export function buildServer({dir=root, key=process.env.MATCH_BRIDGE_KEY || '',
-  region=process.env.RAILWAY_REPLICA_REGION || '', upstream=official}={}) {
-  if (upstream!==official && !(process.env.NODE_ENV!=='production' &&
-      /^ws:\/\/127\.0\.0\.1:\d{1,5}\/ws$/.test(upstream))) throw Error('Invalid Worker URL')
-  if (key && !/^[\x21-\x7e]{32,256}$/.test(key)) throw Error('Invalid MATCH_BRIDGE_KEY')
-  if (!/^[a-z0-9-]{1,70}$/.test(region)) region=''
-  const files=assets(dir)
-  const alias=new Map([['/','/index.html'],['/link','/link.html'],['/check','/check.html']])
-  const instance=randomBytes(16).toString('hex')
-  const matches=createMatches()
-  let recent, time=0
-  function checkWorker() {
-    if (recent && Date.now()-time < 5000) return recent
-    time=Date.now()
-    recent=fetch(new URL('/version?v=21',upstream.replace(/^ws/,'http')),{
-      redirect:'error',signal:AbortSignal.timeout(5000)
-    }).then(async response=>{
-      if (!response.ok) return { result:'unavailable' }
-      const ver=/^STRIKE\s*ERA V(\d+)\b/i.exec((await response.text()).trim())?.[1]
-      return {result:ver==='21'?'ready':'wrong-service',version:ver?Number(ver):null}
-    }).catch(()=>({result:'unavailable'}))
-    return recent
+function upgrade29(req,socket,head){
+  socket.on('error',()=>socket.destroy())
+  const {host,origin}=req.headers
+  function reject(status){
+    if(socket.writable)socket.end('HTTP/1.1 '+status+' Rejected\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+    else socket.destroy()
   }
-  const server=createServer(async(req,res)=>{
-    res.setHeader('X-Content-Type-Options','nosniff')
-    res.setHeader('Referrer-Policy','no-referrer')
-    res.setHeader('Cache-Control','no-store')
-    if (!['HEAD','GET'].includes(req.method)) return res.writeHead(405,{Allow:'GET, HEAD'}).end()
-    const path=req.url.split('?',1)[0]
-    function json(code, body) {
-      res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(body))
+  if(req.url!=='/ws?v=21'&&req.url!=='/ws')return reject(404)
+  const local=process.env.NODE_ENV!=='production'&&/^(localhost|127\.0\.0\.1):\d+$/.test(host)
+  if(!host||!/^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(host)||
+      (origin!=='https://'+host&&!(local&&origin==='http://'+host)))return reject(403)
+  if(req.method!=='GET'||req.headers['sec-websocket-version']!=='13'||
+     req.headers['sec-websocket-protocol']||req.headers['transfer-encoding']||req.headers['content-length'])return reject(400)
+  if(online.size+relays.size>=36)return reject(503)
+  if(!configured){
+    socket.setNoDelay(true)
+    return wss.handleUpgrade(req,socket,head,ws=>forward29(ws,origin))
+  }
+  return direct29(req,socket,head)
+}
+const server=http.createServer(async(req,res)=>{
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Referrer-Policy","same-origin");
+  if(!['GET','HEAD'].includes(req.method))return small(res,405,{error:'method'});
+  const path=req.url.split('?')[0];
+  if(path==='/healthz'||path==='/health')return small(res,200,{ok:true,...status29()});
+  if(path==='/version')return small(res,200,status29());
+  if(path==='/ready'||path==='/ws'){
+    const result=await check29();
+    return small(res,result==='ready'||path==='/ws'?200:503,{game:'strike-era',...status29(),result});
+  }
+  return serve29(req,res,path)
+
+});
+const wss=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:2644096,clientTracking:false});
+function emit(p,msg){
+  if(p.ws.readyState!==1)return;
+  if(p.ws.bufferedAmount>2*1024*1024){p.ws.terminate();return}
+  p.ws.send(encode(p,msg))
+}
+function stats(r){
+  if(!r?.game)return;
+  return {match:r.match,time:r.game.time,stats:r.game.list.filter(a=>!a.bot).map(a=>({slot:a.id,k:a.k,d:a.d}))}
+}
+const hub=new Hub((r,g)=>{
+  channel.write({kind:'result',code:r.code,...stats(r),winner:g.winner,reason:g.reason})
+},p=>p.ws.terminate());
+function depart(p,kind){
+  const r=hub.rooms.get(p.room);
+  p.want=false;p.equip26=null;
+  if(channel&&!channel.dead)channel.write({kind,id:p.id,score:stats(r)});
+  hub.leave(p)
+}
+function control(m){
+  const p=online.get(m.id);
+  if(m.kind==='out'){
+    if(!p)return;
+    if(m.msg.op==='room'&&!p.want)return;
+    emit(p,m.msg)
+  }else if(m.kind==='drop')p?.ws.close(1013,"capacity");
+  else if(m.kind==='skin'){
+    const room=hub.rooms.get(p?.room);
+    if(room?.match===m.match){
+      const a=room.game.list.find(a=>a.id===p.slot);
+      if(a)a.bladeSkin=m.skin
     }
-    if (path==='/health') return json(200,{service:'strike-era',build:'V21-R1',region,protocol:21,bridge:!!key})
-    if (path==='/version') return res.writeHead(200,{'Content-Type':'text/plain'}).end('STRIKEERA V21 R1')
-    if (path==='/ws' || path==='/ready') {
-      const status=await checkWorker()
-      return json(status.result==='ready'?200:503,{game:'strike-era',...status})
-    }
-    const asset=files.get(alias.get(path)||path)
-    return respondFile(req,res,asset)
-  })
-  const ws=new WebSocketServer({noServer:true,maxPayload,perMessageDeflate:{
-    serverNoContextTakeover:true,clientNoContextTakeover:true,threshold:768,
-    zlibDeflateOptions:{level:2},concurrencyLimit:4
-  }})
-  server.on('upgrade',(req,socket,head)=>{
-    socket.on('error',()=>socket.destroy())
-    const {host,origin}=req.headers
-    if (req.url!=='/ws?v=21' && req.url!=='/ws') return reject(socket,404)
-    const local=process.env.NODE_ENV!=='production' && /^(localhost|127\.0\.0\.1):\d+$/.test(host)
-    if (!host || !/^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(host) ||
-        (origin!=='https://'+host && !(local && origin==='http://'+host))) return reject(socket,403)
-    if (req.method!=='GET'||req.headers['sec-websocket-version']!=='13'||
-        req.headers['sec-websocket-protocol']||req.headers['transfer-encoding']||req.headers['content-length'])
-      return reject(socket,400)
-    if (ws.clients.size>=36) return reject(socket,503)
-    ws.handleUpgrade(req,socket,head,client=>connect(client,origin))
-  })
-  function connect(client,origin) {
-    let stopped=false, ready=false, compatible=false, authenticated=false
-    let heartbeat, lastSeen=Date.now(), since=lastSeen, count=0
-    const encode=createEncoder()
-    const headers=key?{'X-Strike-Bridge':key,'X-Strike-Instance':instance}:{}
-    const remote=new WebSocket(upstream+"?v=21",{origin,headers,handshakeTimeout:7000,followRedirects:false,
-      perMessageDeflate:false,maxPayload:8*1024*1024})
-    const limit=setTimeout(()=>close(1013),8000)
-    const link=matches.attach({toClient:packet=>send(client,packet),toWorker:packet=>send(remote,packet),
-      bufferedAmount:()=>client.bufferedAmount,close:()=>close(1011)})
-    function close(code=1000) {
-      if (stopped) return
-      stopped=true
-      clearInterval(heartbeat)
-      clearTimeout(limit)
-      link.detach()
-      for (const s of [client,remote]) {
-        if (s.readyState===WebSocket.OPEN) s.close(code)
-        else if (s.readyState===WebSocket.CONNECTING) s.terminate()
-        if (s.readyState!==WebSocket.CLOSED) setTimeout(()=>s.terminate(),1300).unref()
+  }else if(m.kind==='start'){
+    const r={...m,members:[],tick:0,motion:false};
+    const gone=[];
+    for(const desc of m.roster){
+      let peer=online.get(desc.id);
+      if(!peer?.want){
+        peer={ws:{bufferedAmount:0},emit21(){}};gone.push(peer)
       }
+      Object.assign(peer,desc,{room:r.code,rtt:0,stamp:0});
+      if(peer.equip26){
+        const {packs,...gear}=peer.equip26;
+        Object.assign(peer,gear,{paint:desc.paint});
+        if(packs&&peer.packs?.length===3)peer.packs.forEach((q,i)=>Object.assign(q,packs[i],{paint:q.paint}));
+        peer.equip26=null;
+      }
+      r.members.push(peer)
     }
-    function send(socket,packet) {
-      if (stopped || socket.readyState!==WebSocket.OPEN) return
-      if (socket.bufferedAmount>4*1024*1024) return close(1013)
-      socket.send(JSON.stringify(socket===client?encode(packet):packet),err=>{ if(err) close(1011) })
-    }
-    for (const s of [client,remote]) {
-      s.on('error',()=>close(1011))
-      s.on('close',()=>close())
-    }
-    remote.on('message',(raw,binary)=>{
-      if (stopped) return
-      try {
-        const p=JSON.parse(raw.toString())
-        if (binary || typeof p?.op!=='string') return close(1002)
-        if (!ready) {
-          if (p.op!=='hello') return close(1002)
-          clearTimeout(limit)
-          ready=true
-          compatible=p.version===21&&p.release>=21
-          authenticated=compatible&&!!key&&p.bridge===1
-          if (compatible && key && !authenticated) return close(1011)
-          send(client,{...p,route:authenticated?'railway':'cloudflare'})
-          heartbeat=setInterval(()=>{
-            if (Date.now()-lastSeen>45000) return close(1001)
-            if (authenticated) send(remote,{op:'ping',at:-1})
-          },10000)
-          return
-        }
-        if (p.op==='pong' && p.at===-1) return
-        if (p.op.startsWith('bridge:') && !authenticated) return close(1002)
-        if (authenticated && link.fromWorker(p)) return
-        if (!p.op.startsWith('bridge:')) send(client,p)
-      } catch { close(1011) }
-    })
-    client.on('message',(raw,binary)=>{
-      if (stopped) return
-      if (!ready || binary) return close(1008)
-      try {
-        const now=Date.now()
-        if (now-since>=1000) { since=now; count=0 }
-        if (++count>85) return close(1008)
-        const p=JSON.parse(raw.toString())
-        if (typeof p?.op!=='string'|| p.op.startsWith('bridge:') || p.op==='hello') return close(1008)
-        if (raw.length>65536 && !(p.op==='portal'&&p.action==='feedback')) return close(1009)
-        lastSeen=now
-        if (p.op==='ping') {
-          if (!Number.isFinite(p.at) || p.at<0) return
-          if (authenticated) return send(client,{op:'pong',at:p.at})
-        } else if (!compatible && p.op!=='echo') return close(1008)
-        if (authenticated && link.fromClient(p)) return
-        send(remote,p)
-      } catch { close(1007) }
-    })
-  }
-  server.headersTimeout=15000
-  server.stop=()=>{
-    for (const c of ws.clients) c.terminate()
-    ws.close()
-    server.close()
-    server.closeAllConnections()
-  }
-  return server
-}
-
-if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--check')) {
-    console.log('V21-R1 OK:',assets(root).size,'documents, all embedded blocks and file hashes verified')
-  } else {
-    const server=buildServer()
-    const port=Number(process.env.PORT||8080)
-    server.listen(port,'0.0.0.0',()=>console.log('StrikeEra V21-R1 listening',server.address().port))
-    process.once('SIGTERM',()=>server.stop())
-    process.once('SIGINT',()=>server.stop())
+    hub.rooms.set(r.code,r);hub.start(r);
+    for(const peer of gone)hub.leave(peer)
   }
 }
+function reset(reason){
+  const ch=channel;
+  if(!ch||ch.dead)return;
+  ch.dead=true;
+  const old=connecting;connecting=null;
+  channel=null;ever=false;accounts='unavailable';lastFail=Date.now();
+  old?.terminate();
+  hub.rooms.clear();
+  for(const p of online.values()){
+    p.room='';p.detached=true;
+    emit(p,{op:'error',msg:reason});p.ws.close(1012,'accounts unavailable')
+  }
+  console.warn('Account link unavailable. Check Worker version and shared key.')
+}
+function connect(){
+  if(!configured||connecting||!online.size||Date.now()<again)return;
+  if(!channel){
+    channel=new Link21(control);instance=randomBytes(24).toString('hex');ever=false;attempt=0;
+    channel.fail=()=>reset('账号服务积压，请稍后重新登录')
+  }
+  const ch=channel;
+  accounts='connecting';
+  const s=connecting=new WebSocket(target,{handshakeTimeout:7500,followRedirects:false,perMessageDeflate:false,maxPayload:10*1024*1024,
+    headers:{Authorization:'Bearer '+KEY,'X-Match-Instance':instance,'X-Match-Ack':String(ch.got),'X-Match-Resume':ever?'1':'0'}});
+  s.on('error',()=>{});
+  s.on('unexpected-response',(_,response)=>{
+    response.resume();
+    if(s!==connecting)return;
+    if([401,403,404,409,503].includes(response.statusCode))return reset('请检查账号服务版本和两端配置');
+    s.terminate()
+  });
+  s.on('message',raw=>{
+    if(s!==connecting)return;
+    try{
+      const data=JSON.parse(raw.toString());
+      if(ch.socket!==s){
+        if(data.ready!==21||!(data.release>=29))throw Error('version');
+        ch.resume(s,data.ack);ever=true;attempt=0;accounts='connected'
+      }else ch.receive(data)
+    }catch{reset('账号通道同步失败，请重新登录')}
+  });
+  s.on('close',()=>{
+    if(connecting!==s)return;
+    ch.socket=null;connecting=null;accounts='connecting';
+    again=Date.now()+Math.min(4000,250*2**Math.min(4,attempt++));
+  })
+}
+function service(){
+  const t=Date.now();
+  if(channel&&!online.size&&!channel.q.size&&t-quietAt>18000){
+    const old=connecting;connecting=null;channel.dead=true;channel=null;ever=false;
+    old?.close(1000,'idle');accounts='standby';again=0
+  }
+  if(channel&&t-channel.last>30000)return reset('账号服务断开，请稍后重新登录');
+  if(channel?.socket&&t-channel.last>13000)channel.socket.terminate();
+  if(!connecting&&online.size&&configured&&t-lastFail>=1800)connect();
+}
+setInterval(service,500).unref();
+setInterval(()=>{channel?.send('[-1,0]')},4500).unref();
+setInterval(()=>{if(hub.rooms.size)hub.advance();else hub.lastTime=Date.now()},1000/30).unref();
+setInterval(()=>{for(const p of online.values())if(Date.now()-p.last>45000)p.ws.terminate()},5000).unref();
+const allowed=new Set(['auth','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start']);
+function packet(p,raw,bin){
+  if(bin||p.detached||!online.has(p.id))return;
+  const t=Date.now();
+  if(t-p.floodAt>=1000){p.floodAt=t;p.count=0;p.bulk=0}
+  if(++p.count>90||(p.bulk+=raw.length)>3000000)return;
+  let m;try{m=JSON.parse(raw.toString())}catch{return}
+  if(!m||typeof m.op!=='string')return;
+  p.last=t;
+  if(m.op==='ping'){
+    if(Number.isFinite(m.at))emit(p,{op:'pong',at:m.at});
+    return
+  }
+  if(m.op==='i'||m.op==='pack'||m.op==='echo'){
+    if(p.room&&raw.length<4096)hub.hear(p,raw.toString()).catch(()=>{});
+    return
+  }
+  if(!configured||!channel||channel.dead){
+    emit(p,{op:'error',msg:'账号服务未就绪，请检查服务器配置'});return
+  }
+  if(m.op==='leave'){depart(p,'leave');return}
+  if(!allowed.has(m.op))return;
+  if(raw.length>15500&&(m.op!=='portal'||m.action!=='feedback'||p.room))return;
+  if(m.op==='join'&&!p.room){p.want=true;p.equip26=equipment26(m)}
+  channel.write({kind:'lobby',id:p.id,raw:raw.toString()})
+}
+server.headersTimeout=15000;
+server.on('upgrade',upgrade29);
+function direct29(req,socket,head){
+  wss.handleUpgrade(req,socket,head,ws=>{
+    ws.on('error',()=>{});socket.setNoDelay(true);
+    const id=++counter;
+    const p={ws,id,room:'',last:Date.now(),epoch:Date.now(),actions:0,count:0,bulk:0,floodAt:Date.now(),seq:0,emit21:m=>emit(p,m)};
+    online.set(id,p);hub.clients.add(p);
+    emit(p,{op:'hello',version:21,release:29,route:'railway',region});
+    if(configured){
+      if(!channel){again=0;connect()}
+      const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']?.split(',').at(-1)||socket.remoteAddress).trim();
+      const tag=createHmac('sha256',KEY).update(ip).digest('hex').slice(0,36);
+      channel?.write({kind:'open',id,tag})
+    }
+    ws.on('message',(raw,bin)=>packet(p,raw,bin));
+    ws.on('close',()=>{
+      if(!p.detached)depart(p,'close');
+      online.delete(id);hub.clients.delete(p);if(!online.size)quietAt=Date.now()
+    })
+  })
+}
+server.listen(port,'0.0.0.0',()=>console.log('StrikEra V29 • game server listening on',port,'•',region,'• accounts:',accounts));
+function drain(){
+  server.close();
+  for(const close of relays)close(1012);
+  for(const p of online.values())p.ws.close(1012,'redeploy');
+  setTimeout(()=>{connecting?.close(1000,'redeploy');process.exit(0)},1800).unref()
+}
+process.once('SIGTERM',drain);process.once('SIGINT',drain);
