@@ -12,7 +12,7 @@ export default {
       if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') {
         // Only for the network check. A real connection also needs a WebSocket hello.
         const health = await env.GAME.fetch(new URL('/?v=21', url).href)
-        return health.ok && (await health.text()).trim().replace(/^STRIKE +ERA /, 'STRIKEERA ') === 'STRIKEERA V21 | WebSocket: /ws'
+        return health.ok && /^STRIKE ?E?RA V(?:21|29) \| WebSocket: \/ws$/.test((await health.text()).trim())
           ? status('ready')
           : status('wrong-service', 502)
       }

@@ -2,7 +2,7 @@
 // Let the network serve current navigations. Preserve all local player data.
 const gameRoot = new URL(self.registration.scope)
 const home = new URL("index.html", gameRoot)
-const cacheName = "strike:app:" + gameRoot.pathname + "|V22-network"
+const cacheName = "strike:app:" + gameRoot.pathname + "|V29-network"
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()))
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()))
 self.addEventListener("fetch", event => {
