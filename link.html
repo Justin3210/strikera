@@ -1,115 +1,249 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="zh-CN">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101816">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
-<title>裂空 V17 · 联机检测</title>
+<title>裂空 · 联机检测</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101816;color:#f1f3ee;font:15px/1.6 system-ui,-apple-system,sans-serif}main{max-width:620px;margin:auto;padding:clamp(20px,6vh,68px) clamp(16px,5vw,30px)}header,section,nav,article>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
-header{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:1px;color:#afbbb5}header b{font:italic 1000 22px/1 Arial,sans-serif;letter-spacing:-1px;color:#fff}i{color:#ffac6e}
-section{margin:24px 0 12px;align-items:flex-end}h1{font-size:clamp(25px,6vw,32px);line-height:1.4;margin:0}section span{font-size:12px;color:#bcc8c3}
-p{font-size:14px;color:#bfcdc5;margin:8px 0 18px;overflow-wrap:anywhere}
-article{background:#1c2825;border:1px solid #36463f;border-radius:8px;padding:16px 18px;margin-bottom:12px}article h2{font-size:16px;margin:0}article small{display:block;font-size:13px;color:#bdc9c5;margin-top:8px;overflow-wrap:anywhere}
-output{color:#ffbf8d;font-weight:700;text-align:right;font-size:14px}output.ok{color:#89e3bc}output.bad{color:#ffac95}
-#tip{min-height:46px;margin:20px 0 18px;color:#e6efea}
-button,a{display:block;flex:1;font:bold 15px/1.4 system-ui,sans-serif;cursor:pointer;color:#14211d;background:#ffb579;padding:13px 8px;border:1px solid #ffb579;border-radius:6px;text-align:center;text-decoration:none}
-a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opacity:.55}footer{font-size:12px;color:#a0b1a9;margin:24px 0 0;border-top:1px solid #36463f;padding-top:14px}[hidden]{display:none!important}
-</style></head>
-<body><main><header><b>STRIKE<i>ERA</i></b>V17 / NETWORK</header>
-<section><h1>联机检测</h1><span id="time"></span></section>
-<p id="host"></p>
-<article id="sa"><div><h2>站内线路</h2><output id="site">待检测</output></div><small id="siteText">通过游戏网站连接服务器</small></article>
-<article><div><h2>原直连线路</h2><output id="direct">待检测</output></div><small id="directText">直接连接原来的游戏服务器</small></article>
-<p id="tip" role="status">请先关闭 VPN，再开始检测。</p>
-<nav><button id="run" type="button">开始检测</button><a id="play" href="./">进入游戏</a></nav>
-<footer>本页只测试连接，不登录、不注册、不读取游戏存档。每条线路需收到 V16 握手和 3 次心跳回复才算通过。结果只代表本机当前网络。</footer>
-<noscript>请启用 JavaScript 后再测试。</noscript></main>
+*{box-sizing:border-box}
+body{margin:0;background:#101816;color:#eef5f0;font:15px/1.55 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(100%,650px);margin:auto;padding:clamp(20px,5vh,48px) clamp(12px,4vw,26px) max(24px,env(safe-area-inset-bottom))}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{color:#b8cac1;font:13px/1.4 monospace}
+header b{font:italic 900 22px/1 Arial,sans-serif;letter-spacing:-1px;color:white}
+header i{color:#ffb579}
+h1{font-size:clamp(25px,6vw,32px);margin:20px 0 2px}
+p{margin:0;overflow-wrap:anywhere}
+#health,footer{font-size:13px;color:#bbcec4}
+table{border-collapse:collapse;width:100%;table-layout:fixed;background:#192521;margin:16px 0 12px;font-size:clamp(13px,3.6vw,15px)}
+th,td{padding:8px 4px;border-bottom:1px solid #34453f;text-align:center;line-height:1.5}
+th:first-child{width:31%;padding-left:clamp(8px,3vw,16px);color:#c7d6cf;text-align:left;font-weight:500}
+thead th{padding-block:12px;background:#21312b}
+thead span{display:block;font-size:12px;font-weight:400;color:#bed1c6}
+tbody tr:first-child td{color:#ffbc87;font-weight:650}
+tbody tr:first-child td.ok{color:#8be4bd}
+tbody tr:first-child td.bad{color:#ffac98}
+tbody tr:nth-child(2) td{font-size:clamp(19px,5vw,24px);font-weight:700}
+#summary{font-size:14px;min-height:3.1em;margin:12px 2px}
+nav{margin:16px 0}
+button,a{font:600 15px/1.5 system-ui,sans-serif;flex:1;padding:12px 4px;border:1px solid #ffb579;border-radius:6px;text-align:center;text-decoration:none;cursor:pointer}
+button{background:#ffb579;color:#14211d}button:disabled{background:#d6b598;border-color:#d6b598;cursor:wait}
+a{color:#ffd3ad;border-color:#8c735a}
+:focus-visible{outline:3px solid white;outline-offset:3px}
+footer p+p{margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<header><b>STRIK<i>ERA</i></b><span id="when"></span></header>
+<h1>联机检测</h1>
+<p id="health">正在读取站内服务状态…</p>
+<table aria-label="两条线路对比，所有延迟数值的单位为毫秒">
+  <thead><tr>
+    <th scope="col">单位 · ms</th>
+    <th scope="col">站内线路<span>Railway</span></th>
+    <th scope="col">原直连<span>Cloudflare</span></th>
+  </tr></thead>
+  <tbody id="results"></tbody>
+</table>
+<p id="summary" role="status" aria-live="polite"></p>
+<nav><button id="run" type="button" disabled>重新检测</button><a id="play" href="./">进入游戏</a></nav>
+<footer>
+  <p>每条线路各连接一次，每秒发送一次心跳，共 12 次。超过 2.5 秒未收到回复计为超时。抖动为相邻两次有效往返耗时之差的绝对值平均数。</p>
+  <p>结果只反映本机当前网络到服务器的连接质量。VPN、切换后台或网络变化都会影响读数。检测不登录、不读存档，也不验证账号或对局是否能正常使用。</p>
+</footer>
+<noscript>请启用 JavaScript 后再检测。</noscript>
+</main>
 <script>
-'use strict';
-const $=id=>document.getElementById(id);
-const local=location.protocol==='file:',github=/(^|\.)github\.io$/i.test(location.hostname);
-const inside=location.protocol==='https:'&&!github&&!['localhost','127.0.0.1'].includes(location.hostname);
-const endpoint='wss://strike-era.justinfydxyz.workers.dev/ws';
-$('sa').hidden=!inside;$('play').hidden=local;
-$('host').textContent=local?'本机检测只能测试原直连。发布到游戏网站后，可在网址末尾加 /link.html 同时测试两条线路。':github?'当前为 GitHub Pages，只有原直连线路。':inside?location.host:'请用 HTTPS 打开游戏网站以测试站内线路。';
-async function binding(){
-  const ac=new AbortController(),id=setTimeout(()=>ac.abort(),5500);
-  try{
-    const r=await fetch('/ws',{cache:'no-store',credentials:'omit',signal:ac.signal,referrerPolicy:'no-referrer'});
-    if(r.status===403)return 'forbidden';
-    if(!(r.headers.get('content-type')||'').includes('application/json'))return 'missing';
-    const j=await r.json();return j.game==='strike-era'?j.result:'missing';
-  }catch{return 'unknown'}finally{clearTimeout(id)}
+'use strict'
+const $ = id => document.getElementById(id)
+const total = 12, timeout = 2500
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const canUseSite = location.protocol === 'https:' || (local && location.protocol === 'http:')
+const siteURL = canUseSite ? location.origin.replace(/^http/, 'ws') + '/ws?v=21' : ''
+const directURL = 'wss://strike-era.justinfydxyz.workers.dev/ws?v=21'
+$('play').hidden = !canUseSite
+const columns = [{}, {}]
+for (const [key, label] of Object.entries({
+  state:'状态', median:'延迟中位数', peak:'峰值', jitter:'抖动', elapsed:'握手耗时',
+  version:'实际协议', release:'发布版本', count:'心跳回复', lost:'超时次数'
+})) {
+  const row = $('results').insertRow()
+  const heading = document.createElement('th')
+  heading.scope = 'row'
+  heading.textContent = label
+  row.append(heading)
+  for (const column of columns) column[key] = row.insertCell()
 }
-function test(key,url){
-  const badge=$(key),detail=$(key+'Text');
-  const started=performance.now(),elapsed=()=>Math.round(performance.now()-started);
-  badge.className='';badge.textContent='连接中…';detail.textContent='等待游戏服务器握手';
-  return new Promise(resolve=>{
-    let socket,done=false,hello=false,handshake=0,tick=0,sent=0,next,limit;
-    const samples=[];
-    function end(ok,note){
-      if(done)return;done=true;clearTimeout(limit);clearTimeout(next);
-      if(socket){socket.onerror=socket.onclose=socket.onmessage=null;try{socket.close()}catch{}}
-      badge.textContent=ok?'通过':'未通过';badge.className=ok?'ok':'bad';detail.textContent=note;
-      resolve({ok,hello});
+function stats(cells, samples, sent, lost) {
+  const valid = samples.filter(Number.isFinite)
+  cells.count.textContent = valid.length + ' / ' + sent
+  cells.lost.textContent = lost
+  if (!valid.length) return
+  const sorted = [...valid].sort((a,b) => a-b)
+  const i = Math.floor(sorted.length/2)
+  const median = sorted.length%2 ? sorted[i] : (sorted[i-1]+sorted[i])/2
+  cells.median.textContent = median.toFixed(1)
+  cells.peak.textContent = sorted.at(-1).toFixed(1)
+  if (valid.length > 1) {
+    const sum = valid.slice(1).reduce((n,t,k) => n+Math.abs(t-valid[k]), 0)
+    cells.jitter.textContent = (sum/(valid.length-1)).toFixed(1)
+  }
+}
+async function health(signal) {
+  if (!canUseSite) return '请在游戏网站上打开本页，以同时检测两条线路。'
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal.addEventListener('abort', cancel)
+  const limit = setTimeout(cancel, 6000)
+  try {
+    const res = await fetch('/health', { credentials:'omit', cache:'no-store', redirect:'error', signal:controller.signal })
+    if (!res.ok) return '站内状态接口返回 HTTP ' + res.status
+    const data = await res.json()
+    if (!Number.isSafeInteger(data.protocol) || typeof data.bridge !== 'boolean') return '站内状态接口未提供完整信息。'
+    const region = typeof data.region === 'string' && data.region ? data.region.slice(0,80) : '地区未知'
+    return 'Railway · ' + region + ' · 协议 V' + data.protocol + (data.bridge ? ' · 已配置桥接' : ' · 未启用桥接')
+  } catch {
+    return '无法读取站内状态，请以实际握手结果为准。'
+  } finally {
+    clearTimeout(limit)
+    signal.removeEventListener('abort', cancel)
+  }
+}
+function test(url, cells, signal) {
+  return new Promise(resolve => {
+    let ws, done = false, hello = false, compatible = false, bridge = false, next, limit
+    let sent = 0, lost = 0, sequence = 0
+    const pending = new Map(), samples = []
+    const start = performance.now()
+    const cancel = () => finish('检测中断')
+    function finish(state, complete = false) {
+      if (done) return
+      done = true
+      clearTimeout(limit)
+      clearTimeout(next)
+      for (const task of pending.values()) clearTimeout(task.timer)
+      pending.clear()
+      signal.removeEventListener('abort', cancel)
+      if (ws) {
+        ws.onclose = ws.onmessage = ws.onerror = null
+        try { ws.close() } catch {}
+      }
+      const ok = complete && compatible && lost === 0
+      cells.state.textContent = state
+      cells.state.className = ok ? 'ok' : 'bad'
+      resolve({ hello, compatible, bridge, ok, lost, complete })
     }
-    function fail(){end(false,hello?'握手成功，心跳未完成':elapsed()+' ms 内连接中断，未收到 V16 握手')}
-    function ping(){
-      if(done)return;
-      tick=Date.now();sent=performance.now();
-      try{socket.send(JSON.stringify({op:'ping',at:tick}))}catch{fail()}
+    if (!url) return finish('需从网站打开')
+    signal.addEventListener('abort', cancel)
+    cells.state.textContent = '连接中…'
+    limit = setTimeout(() => finish('握手超时'), 9000)
+    function settle(id, expired) {
+      const task = pending.get(id)
+      if (!task || done) return
+      pending.delete(id)
+      clearTimeout(task.timer)
+      const elapsed = performance.now() - task.start
+      if (expired || elapsed >= timeout) lost++
+      else samples[task.index] = elapsed
+      stats(cells, samples, sent, lost)
+      if (sent === total && !pending.size)
+        finish(!compatible ? '版本不兼容' : lost ? '心跳超时' : '通过', true)
     }
-    limit=setTimeout(()=>end(false,'8.5 秒内没有收到 V16 握手'),8500);
-    try{socket=new WebSocket(url)}catch{return fail()}
-    socket.onerror=socket.onclose=fail;
-    socket.onmessage=event=>{
-      if(done)return;
-      let j;try{j=JSON.parse(event.data)}catch{return end(false,'服务器返回了无法识别的内容')}
-      if(j?.op==='probe'&&Number.isFinite(j.at)){
-        try{socket.send(JSON.stringify({op:'echo',at:j.at}))}catch{fail()}return;
+    function ping() {
+      if (done) return
+      const id = sequence = Math.max(sequence + 1, Date.now())
+      const now = performance.now()
+      try { ws.send(JSON.stringify({ op:'ping', at:id })) } catch { return finish('发送失败') }
+      pending.set(id, { index:sent++, start:now, timer:setTimeout(() => settle(id,true), timeout) })
+      cells.state.textContent = compatible ? '检测 ' + sent + '/' + total : '版本不兼容'
+      stats(cells, samples, sent, lost)
+      if (sent < total) next = setTimeout(ping, 1000)
+    }
+    try { ws = new WebSocket(url) } catch { return finish('连接失败') }
+    ws.onerror = ws.onclose = () => finish(hello ? '连接中断' : '握手失败')
+    ws.onmessage = event => {
+      if (done) return
+      let msg
+      try { msg = JSON.parse(event.data) } catch { return finish('响应异常') }
+      if (msg?.op === 'probe' && Number.isFinite(msg.at)) {
+        try { ws.send(JSON.stringify({ op:'echo', at:msg.at })) } catch { finish('连接中断') }
+        return
       }
-      if(!hello){
-        if(j?.op!=='hello')return end(false,'没有收到游戏握手');
-        if(j.version!==16)return end(false,'版本不匹配，请检查 GAME 绑定');
-        handshake=elapsed();hello=true;clearTimeout(limit);
-        limit=setTimeout(()=>end(false,'握手成功，心跳回复超时'),6500);
-        detail.textContent='V16 握手成功，正在测试心跳…';ping();return;
+      if (!hello) {
+        if (msg?.op !== 'hello' || !Number.isSafeInteger(msg.version)) return finish('握手异常')
+        clearTimeout(limit)
+        hello = true
+        bridge = msg.bridge === 1
+        compatible = msg.version === 21 && Number.isSafeInteger(msg.release) && msg.release >= 21
+        cells.elapsed.textContent = (performance.now()-start).toFixed(1)
+        cells.version.textContent = 'V' + msg.version
+        cells.release.textContent = Number.isSafeInteger(msg.release) ? 'V' + msg.release : '未提供'
+        return ping()
       }
-      if(j?.op==='pong'&&tick!==0&&j.at===tick){
-        tick=0;samples.push(Math.round(performance.now()-sent));
-        if(samples.length===3){
-          const median=[...samples].sort((a,b)=>a-b)[1];
-          end(true,'V16 握手 '+handshake+' ms · 心跳 3/3 · 延迟中位数 '+median+' ms')
-        }else next=setTimeout(ping,350);
-      }
-    };
+      if (msg?.op === 'pong') settle(msg.at, false)
+    }
   })
 }
-async function run(){
-  if($('run').disabled)return;
-  $('run').disabled=true;$('run').textContent='检测中…';
-  $('time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
-  $('tip').textContent='请保持页面打开，检测最多约 15 秒。';
-  try{
-    const [s,d,b]=await Promise.all([inside?test('site','wss://'+location.host+'/ws'):null,test('direct',endpoint),inside?binding():null]);
-    let t;
-    if(!s)t=(d.ok?'原直连在当前网络可用。':'原直连未通过。建议换手机热点再测一次。')+(local?' 本地文件与网站的来源不同，请以网站复测为准。':github?' 要启用站内线路，请使用已绑定 GAME 的 Cloudflare Pages 网址。':'');
-    else if(s.ok)t=d.ok?'两条线路均通过。游戏优先使用站内线路。':'站内线路通过，原直连未通过。可从这里进入游戏，检查登录和匹配。';
-    else if(s.hello)t='站内已握手，但心跳不稳定。请换一个网络复测。';
-    else t=({
-      unbound:'站内尚未绑定。请在 Pages 的生产环境添加服务绑定 GAME → strike-era，再重新部署网站。',
-      'wrong-service':'绑定的游戏服务版本不匹配，请核对 GAME 是否指向 strike-era 正式版。',
-      missing:'未找到站内检测接口。请检查是否在 Cloudflare Pages 发布了完整的联机包。',
-      ready:'站内服务能响应，但游戏握手未通过。请核对服务器允许的网站来源和 WebSocket 设置，再换网络复测。',
-      forbidden:'站内请求被拒绝，请核对网站访问规则。',
-      unavailable:'站内服务暂时无响应，请检查 GAME 的绑定和服务器状态。'
-    }[b]||'站内连接失败。请换网络再测，并检查站点和 GAME 绑定。')+(d.ok?' 原直连可用。':'');
-    $('tip').textContent=t;
-  }catch{$('tip').textContent='检测未完成，请用新版 Chrome 或 Safari 重试。'}
-  finally{$('run').textContent='重新检测';$('run').disabled=false}
+function explain(a,b) {
+  const notes = []
+  if (a.hello && a.compatible)
+    notes.push(a.bridge ? '站内握手显示 Railway 支持运行对局。' : '站内已握手，但未声明支持在 Railway 运行对局。')
+  if ([a,b].some(r => r.hello && !r.compatible))
+    notes.push('标为不兼容的线路不能用于当前游戏。客户端需要协议 V21 和至少 V21 的发布版本，V16 即使有心跳也不兼容。')
+  if (a.ok && b.ok) notes.push('两条线路均通过。延迟越低，响应越快。抖动越小，连接越稳定。')
+  else if (a.ok) notes.push('站内线路通过，原直连未通过。')
+  else if (b.ok) notes.push(canUseSite ? '仅原直连通过，请核对站内服务和 /ws 配置。' : '原直连通过。')
+  else if (!a.hello && !b.hello) notes.push('没有收到游戏握手，请检查网络和服务部署状态。')
+  else if ([a,b].some(r => r.lost || (r.hello && !r.complete))) notes.push('有超时或中断，请保持页面在前台并换网络复测。')
+  return notes.join(' ')
 }
-$('run').onclick=run;
-if(!local)run();
-</script></body></html>
+let current
+function stop() {
+  current?.abort()
+  current = null
+  $('run').disabled = false
+  $('run').textContent = '重新检测'
+}
+function offline() {
+  stop()
+  $('health').textContent = '设备已离线'
+  $('summary').textContent = '网络已断开，请恢复连接后重新检测。'
+}
+async function run() {
+  if (current) return
+  for (const col of columns) for (const cell of Object.values(col)) {
+    cell.textContent = '—'
+    cell.className = ''
+  }
+  $('when').textContent = new Date().toLocaleTimeString('zh-CN', {hour12:false})
+  if (navigator.onLine === false) return offline()
+  const { signal } = current = new AbortController()
+  $('run').disabled = true
+  $('run').textContent = '检测中…'
+  $('health').textContent = '正在读取站内服务状态…'
+  $('summary').textContent = '请保持页面在前台，检测约需 12 至 23 秒。'
+  try {
+    const [site, direct] = await Promise.all([
+      test(siteURL, columns[0], signal),
+      test(directURL, columns[1], signal),
+      health(signal).then(info => { if (!signal.aborted) $('health').textContent = info })
+    ])
+    if (!signal.aborted) $('summary').textContent = explain(site, direct)
+  } catch {
+    if (!signal.aborted) $('summary').textContent = '未能完成检测，请使用新版浏览器重试。'
+  } finally {
+    if (!signal.aborted) stop()
+  }
+}
+$('run').onclick = run
+window.addEventListener('offline', offline)
+window.addEventListener('pagehide', stop)
+window.addEventListener('pageshow', event => { if (event.persisted) run() })
+run()
+</script>
+</body>
+</html>
