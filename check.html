@@ -62,10 +62,10 @@ async function run(){
     } finally {reader.cancel().catch(()=>{})}
     result(0,true,'HTTP '+res.status)
     const version=html.match(/<title>[^<>]*(V[0-9]+)<\/title>/i)?.[1]
-    const right=version==='V22',address=html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
+    const right=version==='V22',address=html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
     result(1,right,version||'无法识别')
-    result(2,address,address?'已配置协议 21':'未找到预期地址')
-    msg.textContent=right&&address?'首页信息符合 V22。请打开联机检测，查看实际握手和延迟。':'首页信息与 V22 不符，请刷新后重试。'
+    result(2,address,address?'站内优先 · 协议 21':'未找到新版线路')
+    msg.textContent=right&&address?'V22 已配置站内优先和备用直连。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
   }catch(error){
     result(0,false,ctrl.signal.aborted?'超时':'未完成')
     outs[1].textContent=outs[2].textContent='未检测'
@@ -79,10 +79,10 @@ qs('#pick').onchange=async function(){
   if(!window.crypto?.subtle){note.textContent='请通过 HTTPS 打开本页。';return}
   note.textContent='正在校验文件…'
   try{
-    if(f.size!==20502943)throw Error()
+    if(f.size!==20505657)throw Error()
     const bytes=await f.arrayBuffer()
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
-    if(hash!=='e3d67ef04302d352fce11793fd74732f5654259b0acc811709e2881424c79db4')throw Error()
+    if(hash!=='fc939ab7216c6450b3c6e7b04145151b651e1b01ef973e8b2efa56d4ca53c3e3')throw Error()
     const addr=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}))
     const open=document.createElement('a')
     open.href=addr;open.textContent='打开已校验的本地版'

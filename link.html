@@ -19,8 +19,8 @@ a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opac
 <body><main><header><b>STRIKE<i>ERA</i></b>V22 / NETWORK</header>
 <section><h1>联机检测</h1><span id="time"></span></section>
 <p id="host"></p>
-<article id="sa"><div><h2>站内线路</h2><output id="site">待检测</output></div><small id="siteText">通过游戏网站连接服务器</small></article>
-<article><div><h2>原直连线路</h2><output id="direct">待检测</output></div><small id="directText">直接连接原来的游戏服务器</small></article>
+<article id="sa"><div><h2>站内线路 · 首选</h2><output id="site">待检测</output></div><small id="siteText">通过游戏网站连接服务器</small></article>
+<article><div><h2 id="directTitle">直连线路 · 备用</h2><output id="direct">待检测</output></div><small id="directText">直接连接游戏服务器</small></article>
 <p id="tip" role="status">正在检测当前网络。</p>
 <nav><button id="run" type="button">开始检测</button><a id="play" href="./">进入游戏</a></nav>
 <footer>游戏 V22 使用联机协议 21。每条线路需收到协议 21、发布版本至少为 21 的握手和 3 次心跳回复才算通过。只检测网络，不登录、不注册、不读取游戏存档。</footer>
@@ -29,7 +29,8 @@ a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opac
 'use strict';
 const $=id=>document.getElementById(id);
 const local=location.protocol==='file:',github=/(^|\.)github\.io$/i.test(location.hostname);
-const inside=location.protocol==='https:'&&!github&&!['localhost','127.0.0.1'].includes(location.hostname);
+const inside=location.origin==='https://strikera.pages.dev';
+if(!inside)$('directTitle').textContent='直连线路';
 const endpoint='wss://strike-era.justinfydxyz.workers.dev/ws?v=21';
 $('sa').hidden=!inside;$('play').hidden=local;
 $('host').textContent=local?'本机检测只能测试原直连。发布到游戏网站后，可在网址末尾加 /link.html 同时测试两条线路。':github?'当前为 GitHub Pages，只有原直连线路。':inside?location.host:'请用 HTTPS 打开游戏网站以测试站内线路。';
@@ -96,7 +97,8 @@ async function run(){
     const [s,d,b]=await Promise.all([inside?test('site','wss://'+location.host+'/ws?v=21'):null,test('direct',endpoint),inside?binding():null]);
     let t;
     if(!s)t=(d.ok?'原直连在当前网络可用。':'原直连未通过。建议换手机热点再测一次。')+(local?' 本地文件与网站的来源不同，请以网站复测为准。':github?' 要启用站内线路，请使用已绑定 GAME 的 Cloudflare Pages 网址。':'');
-    else if(s.ok)t=d.ok?'两条线路均通过。当前 V22 游戏使用原直连线路。':'站内线路通过，但游戏使用的直连线路未通过。请换网络复测或使用 Railway 入口。';
+    else if(s.ok)t=d.ok?'两条线路均通过。V22 优先使用站内线路。':'站内线路通过，可以进入游戏。备用直连失败不影响站内连接。';
+    else if(d.ok)t='站内连接未通过，备用直连可用。游戏会自动尝试直连。';
     else if(s.hello)t='站内已握手，但心跳不稳定。请换一个网络复测。';
     else t=({
       unbound:'站内尚未绑定。请在 Pages 的生产环境添加服务绑定 GAME → strike-era，再重新部署网站。',
