@@ -23,20 +23,20 @@ a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opac
 <article><div><h2>原直连线路</h2><output id="direct">待检测</output></div><small id="directText">直接连接原来的游戏服务器</small></article>
 <p id="tip" role="status">请先关闭 VPN，再开始检测。</p>
 <nav><button id="run" type="button">开始检测</button><a id="play" href="./">进入游戏</a></nav>
-<footer>本页只测试连接，不登录、不注册、不读取游戏存档。每条线路需收到 V16 握手和 3 次心跳回复才算通过。结果只代表本机当前网络。</footer>
+<footer>本页只测试连接，不登录、不注册、不读取游戏存档。每条线路需收到 V21 握手和 3 次心跳回复才算通过。结果只代表本机当前网络。</footer>
 <noscript>请启用 JavaScript 后再测试。</noscript></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const local=location.protocol==='file:',github=/(^|\.)github\.io$/i.test(location.hostname);
 const inside=location.protocol==='https:'&&!github&&!['localhost','127.0.0.1'].includes(location.hostname);
-const endpoint='wss://strike-era.justinfydxyz.workers.dev/ws';
+const endpoint='wss://strike-era.justinfydxyz.workers.dev/ws?v=21';
 $('sa').hidden=!inside;$('play').hidden=local;
 $('host').textContent=local?'本机检测只能测试原直连。发布到游戏网站后，可在网址末尾加 /link.html 同时测试两条线路。':github?'当前为 GitHub Pages，只有原直连线路。':inside?location.host:'请用 HTTPS 打开游戏网站以测试站内线路。';
 async function binding(){
   const ac=new AbortController(),id=setTimeout(()=>ac.abort(),5500);
   try{
-    const r=await fetch('/ws',{cache:'no-store',credentials:'omit',signal:ac.signal,referrerPolicy:'no-referrer'});
+    const r=await fetch('/ws?v=21',{cache:'no-store',credentials:'omit',signal:ac.signal,referrerPolicy:'no-referrer'});
     if(r.status===403)return 'forbidden';
     if(!(r.headers.get('content-type')||'').includes('application/json'))return 'missing';
     const j=await r.json();return j.game==='strike-era'?j.result:'missing';
@@ -55,13 +55,13 @@ function test(key,url){
       badge.textContent=ok?'通过':'未通过';badge.className=ok?'ok':'bad';detail.textContent=note;
       resolve({ok,hello});
     }
-    function fail(){end(false,hello?'握手成功，心跳未完成':elapsed()+' ms 内连接中断，未收到 V16 握手')}
+    function fail(){end(false,hello?'握手成功，心跳未完成':elapsed()+' ms 内连接中断，未收到 V21 握手')}
     function ping(){
       if(done)return;
       tick=Date.now();sent=performance.now();
       try{socket.send(JSON.stringify({op:'ping',at:tick}))}catch{fail()}
     }
-    limit=setTimeout(()=>end(false,'8.5 秒内没有收到 V16 握手'),8500);
+    limit=setTimeout(()=>end(false,'8.5 秒内没有收到 V21 握手'),8500);
     try{socket=new WebSocket(url)}catch{return fail()}
     socket.onerror=socket.onclose=fail;
     socket.onmessage=event=>{
@@ -72,16 +72,16 @@ function test(key,url){
       }
       if(!hello){
         if(j?.op!=='hello')return end(false,'没有收到游戏握手');
-        if(j.version!==16)return end(false,'版本不匹配，请检查 GAME 绑定');
+        if(j.version!==21||!(j.release>=21))return end(false,'版本不匹配，请检查 GAME 绑定');
         handshake=elapsed();hello=true;clearTimeout(limit);
         limit=setTimeout(()=>end(false,'握手成功，心跳回复超时'),6500);
-        detail.textContent='V16 握手成功，正在测试心跳…';ping();return;
+        detail.textContent='V21 握手成功，正在测试心跳…';ping();return;
       }
       if(j?.op==='pong'&&tick!==0&&j.at===tick){
         tick=0;samples.push(Math.round(performance.now()-sent));
         if(samples.length===3){
           const median=[...samples].sort((a,b)=>a-b)[1];
-          end(true,'V16 握手 '+handshake+' ms · 心跳 3/3 · 延迟中位数 '+median+' ms')
+          end(true,'V21 握手 '+handshake+' ms · 心跳 3/3 · 延迟中位数 '+median+' ms')
         }else next=setTimeout(ping,350);
       }
     };
@@ -93,7 +93,7 @@ async function run(){
   $('time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
   $('tip').textContent='请保持页面打开，检测最多约 15 秒。';
   try{
-    const [s,d,b]=await Promise.all([inside?test('site','wss://'+location.host+'/ws'):null,test('direct',endpoint),inside?binding():null]);
+    const [s,d,b]=await Promise.all([inside?test('site','wss://'+location.host+'/ws?v=21'):null,test('direct',endpoint),inside?binding():null]);
     let t;
     if(!s)t=(d.ok?'原直连在当前网络可用。':'原直连未通过。建议换手机热点再测一次。')+(local?' 本地文件与网站的来源不同，请以网站复测为准。':github?' 要启用站内线路，请使用已绑定 GAME 的 Cloudflare Pages 网址。':'');
     else if(s.ok)t=d.ok?'两条线路均通过。游戏优先使用站内线路。':'站内线路通过，原直连未通过。可从这里进入游戏，检查登录和匹配。';
