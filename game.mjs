@@ -2339,7 +2339,7 @@ function gun(name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, d
   return { name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, desc, pellets, burst };
 }
 
-  const socket20=[[31,15,39,47,519,16785409],[31,11,39,39,7,1],[31,23,7,15,519,33793],[15,31,23,47,519,524545],[15,15,1,1,257,1],[31,9,13,1,37,1057],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,135177],[7,15,39,47,13,131217],[7,23,1,65,69,524545],[3,7,1,65,65,37748737],[1,1,1,1,1,1],[3,7,1,65,69,524545],[7,11,1,65,69,8404993],[1,5,65,1,65,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,519,1048581],[7,1,19,1,7,1],[31,7,39,39,519,2097155],[7,23,19,1,519,1050625],[31,11,1,47,7,1],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,278529],[31,9,1,19,129,66049],[15,15,1,47,1,524291]];
+  const socket20=[[31,15,39,47,519,16785409],[31,11,39,39,7,1],[31,23,7,15,519,32801],[15,31,23,47,519,524545],[15,15,1,1,257,1],[31,9,13,1,37,1057],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,16912393],[7,15,39,47,13,131217],[7,23,1,65,69,524545],[3,7,1,65,65,37748737],[1,1,1,1,1,1],[3,7,1,65,69,524545],[7,11,1,65,69,8404993],[1,5,65,1,65,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,527,1048581],[7,1,19,1,15,1],[31,7,39,39,519,2097155],[7,23,19,1,519,1050625],[31,11,1,47,15,33],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,278529],[31,9,1,19,129,66049],[15,15,1,47,1,524291]];
   
 // A single table for the workshop, HUD and both game simulations.
 // Cache immutable variants and leave the factory weapons untouched.
@@ -2359,7 +2359,7 @@ function tune20(g,m) {
   if(saved)return saved;
   const [optic,laser,stock,grip,mag=0,a=0]=m;
   let v={...g};
-  v.mag=mag===3?20:mag===7?150:g.mag+[0,10,-2,0,3,3,4,0,10,0][mag];
+  v.mag=mag===3?(g.name==="AUG"?60:g.name==="MP5"||g.name==="UZI"?50:20):mag===7?150:g.mag+[0,10,-2,0,3,3,4,0,10,0][mag];
   v.load=Math.round(g.load*[1,1.14,.77,1.32,1.16,1.18,1.12,1.28,1.12,.82][mag]*100)/100;
   v.hip*= (laser===2?.76:laser===3?.88:1)*(stock===6?.9:1)*(grip===3?.82:grip===5?.88:1);
   if(a===2)v.damage*=.94;
@@ -2456,7 +2456,7 @@ function armSockets19(id){return Number.isInteger(id)&&socket20[id]||socket20[12
       gun("UZI", 1, 16, 17, 25, 1.04, .029, .011, .012, 1.17, "#956442", "紧凑 · 极速"),
       gun("AK-47",0,39,7.55,30,1.97,0.037,0.006,0.041,1.46,"#30363a","重击 · 强后坐"),
       gun("MP9",1,20,15.2,30,1.28,0.017,0.01,0.0115,1.21,"#373c42","轻便 · 近距扫射"),
-      gun("AUG",0,27,9.42,30,1.84,0.026,0.0037,0.0117,1.55,"#31393b","无托 · 稳定连射"),
+      gun("AUG",0,24,9.42,30,1.84,0.024,0.0024,0.0083,1.55,"#31393b","无托 · 低后坐连射"),
       gun("战术短斧",5,150,1.28,1,0,0,0,0,1,"#69665a","近战 · 斜劈"),
       gun("M14 EBR",2,74,2.65,15,2.13,0.086,0.00125,0.033,4,"#36393a","四倍镜 · 精确连射"),
       gun("伸缩棍",5,150,2.06,1,0,0,0,0,1,"#363d43","近战 · 快速连击"),
@@ -4282,6 +4282,16 @@ function recordImpact20(mark,x,y,z,dx,dy,dz,end,scatter){
 // Impact ammo detonates on first contact. Gas is one independent field
 // per trigger pull, not per pellet. Keep exposure out of the wire snapshot.
 const charge23={frag:8,impact:5.2,explosive:1.8,gas:2.8};
+function gasGrowth35(f){
+  return Math.min(1,.13+2*Math.max(0,3-(f.life??0)))
+}
+function gasDepth35(f,q){
+  const u=gasGrowth35(f)
+  const y=f.y+.83*u
+  const dy=Math.max(q.y-y,y-q.y-(q.c?1.34:1.85),0)
+  const horizontal=Math.max(0,Math.hypot(q.x-f.x,q.z-f.z)-.34)
+  return f.r*u-Math.hypot(horizontal,dy*1.36)
+}
 const exposure23=new WeakMap();
 function pulseAmmo20(game,owner,zone,seconds){
   const {x,y,z,r,w}=zone,gas=zone.kind==="gas20";
@@ -4296,14 +4306,14 @@ function pulseAmmo20(game,owner,zone,seconds){
     const d=Math.hypot(a,b,c);
     // Measure blast reach to the body's vertical axis, including feet.
     const delta=y-Math.max(q.y,Math.min(q.y+(q.c?1.28:1.83),y));
-    const range=gas?d:Math.hypot(a,delta,c);
-    if(range>=r||(d>.001&&game.stop(x,y,z,a/d,b/d,c/d,d)<d-.001))continue;
+    const range=gas?0:Math.hypot(a,delta,c);
+    if(gas?gasDepth35(zone,q)<=0:range>=r||(d>.001&&game.stop(x,y,z,a/d,b/d,c/d,d)<d-.001))continue;
     let damage;
     if(gas){
       let record=pool.get(q);
       if(!record||record.life!==q.resp){record={life:q.resp,credit:0};pool.set(q,record)}
       record.credit+=seconds*5;
-      damage=Math.floor(record.credit+1e-7);
+      damage=Math.max(0,Math.ceil(record.credit-1e-7));
       record.credit-=damage;
     }else{
       const scale=owner.bot?(q.bot?.65:[.27,.5,.79,.93][game.difficulty]):1;
@@ -4317,8 +4327,8 @@ function emitImpact20(game,p,mark){
   if(!mark?.hit)return;
   const {x,y,z,kind}=mark,gas=kind===4;
   if(kind===24){
-    if(p.w!==0)return;
-    game.fields.push({x,y,z,id:p.id,t:p.t,w:p.w,kind:"vapor27",life:5,r:1.65});
+    if(p.w!==0&&p.w!==8)return;
+    game.fields.push({x,y,z,id:p.id,t:p.t,w:p.w,kind:"vapor27",life:5,r:p.w===8?2.65:1.65});
     game.events.push(["pop",p.id,x,y,z,28]);
     heatVapor27(game);return
   }
