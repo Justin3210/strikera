@@ -1,27 +1,51 @@
-// Existing installations of the previous Pages release may still use its cached shell.
-// Let the network serve current navigations. Preserve all local player data.
-const gameRoot = new URL(self.registration.scope)
-const home = new URL("index.html", gameRoot)
-const cacheName = "strike:app:" + gameRoot.pathname + "|V29-network"
-self.addEventListener("install", event => event.waitUntil(self.skipWaiting()))
-self.addEventListener("activate", event => event.waitUntil(self.clients.claim()))
-self.addEventListener("fetch", event => {
-  const request = event.request
-  if (request.method !== "GET" || request.mode !== "navigate" || request.headers.has("Range")) return
-  const url = new URL(request.url)
-  if (url.origin !== gameRoot.origin || ![gameRoot.pathname, home.pathname].includes(url.pathname)) return
+(function sw32(revision,expected){
+  const scope=new URL(self.registration.scope)
+  const home=new URL('index.html',scope)
+  const cacheName='strike:home32:'+scope.pathname
   let save
-  const result = fetch(request, {cache:"no-cache"}).then(response => {
-    if (response.status === 200 && !response.redirected &&
-        (response.headers.get("content-type") || "").includes("text/html")) {
-      const copy = response.clone()
-      save = caches.open(cacheName).then(cache => cache.put(home.href, copy)).catch(() => {})
+  // Do not cache partial documents, errors, redirects or unverified shells.
+  // A newer release is always allowed to come through the network first.
+  async function remember(copy){
+    if(copy.status!==200||copy.redirected||!copy.headers.get('content-type')?.includes('text/html'))return
+    const body=await copy.arrayBuffer()
+    if(body.byteLength>1300000)return
+    const sum=await self.crypto.subtle.digest('SHA-256',body)
+    if(Array.from(new Uint8Array(sum),b=>b.toString(16).padStart(2,'0')).join('')!==expected)return
+    const store=await caches.open(cacheName)
+    const head=new Headers(copy.headers)
+    for(const k of ['content-encoding','content-length','content-range','set-cookie','vary'])head.delete(k)
+    head.set('X-Game-Version',revision)
+    await store.put(home.href,new Response(body,{headers:head}))
+  }
+  async function install(){
+    if(!save)save=(async()=>{
+      if((await (await caches.open(cacheName)).match(home.href))?.headers.get('X-Game-Version')===revision)return
+      await remember(await fetch(scope.href,{cache:'reload',credentials:'omit',redirect:'error'}))
+    })().catch(()=>{}).finally(()=>{save=null})
+    return save
+  }
+  self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
+  self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),install()])))
+  self.addEventListener('message',e=>{if(e.data?.op==='store-home32')e.waitUntil(install())})
+  self.addEventListener('fetch',e=>{
+    const r=e.request
+    if(r.method!=='GET'||r.mode!=='navigate'||r.headers.has('Range'))return
+    const url=new URL(r.url)
+    if(url.origin!==scope.origin||![scope.pathname,home.pathname].includes(url.pathname))return
+    let write
+    const fallback=async err=>{
+      try{
+        const hit=await (await caches.open(cacheName)).match(home.href)
+        if(hit)return hit
+      }catch{}
+      return err||Response.error()
     }
-    return response
-  }).catch(async () => {
-    const cache = await caches.open(cacheName)
-    return (await cache.match(home.href)) || Response.error()
+    const doc=fetch(r,{cache:'no-cache'}).then(resp=>{
+      if(resp.ok)write=remember(resp.clone()).catch(()=>{})
+      if(resp.status>=500)return fallback(resp)
+      return resp
+    }).catch(()=>fallback())
+    e.respondWith(doc)
+    e.waitUntil(doc.then(()=>write).catch(()=>{}))
   })
-  event.respondWith(result)
-  event.waitUntil(result.then(() => save).catch(() => {}))
-})
+})("B86C7D","b1fd4ac50060d080477d85017ef68f8e4ecab3458fb0b48652c9529c7954a46a");
