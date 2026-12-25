@@ -1341,6 +1341,143 @@ function seRidgeSync(g){
 
 
 
+function rock38(x,z,r,h){
+  let seed=(Math.round(x*100)*73856093^Math.round(z*100)*19349663^15353)>>>0
+  function roll(){return (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296}
+  const n=9,phase=roll()*6.28,dx=r*(roll()-.5)*.64,dz=r*(roll()-.5)*.64
+  const points=[],faces=[],planes23=[[0,-1,0,0]],walls=[]
+  let W=0,D=0
+  for(let j=0;j<n;j++){
+    const a=phase+(j+.33*(roll()-.5))*2*Math.PI/n,R=r*(.943+.182*roll())
+    const u=R*Math.cos(a),v=R*Math.sin(a)
+    points.push([u,0,v]);W=Math.max(W,Math.abs(u));D=Math.max(D,Math.abs(v))
+  }
+  // Draw the upper points from inside the footprint. This prevents any
+  // invisible overhang, while retaining long diagonal fractures.
+  for(let j=0;j<n;j++){
+    const q=points[j],p=points[(j+1)%n],s=.08+.88*roll(),k=.899+.093*roll()
+    points.push([dx+(q[0]-dx)*k,h*(.21+.535*roll()),dz+(q[2]-dz)*k])
+    const u=.57+.37*roll()
+    points.push([dx+(q[0]+s*(p[0]-q[0])-dx)*u,h*(.595+.39*roll()),dz+(q[2]+s*(p[2]-q[2])-dz)*u])
+  }
+  for(let i=0;i<3;i++){
+    const a=phase+Math.PI*2*i/3
+    points.push([dx+.28*r*Math.cos(a),h,dz+.24*r*Math.sin(a)])
+  }
+  const wall=(a,b,c,d)=>{
+    const q=Math.hypot(a,c)
+    if(b>=-1e-9&&q>1e-7)walls.push([a/q,b/q,c/q,d/q,(Math.abs(a)+Math.abs(c))/q])
+  }
+  // Enumerate supporting triangles once at level construction. This cloud
+  // has only 30 points; almost all triples fail the first two plane tests.
+  for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+    const p=points[i],q=points[j],u=q[0]-p[0],v=q[1]-p[1],w=q[2]-p[2]
+    for(let t=Math.max(j+1,n);t<points.length;t++){
+      const m=points[t],l=m[0]-p[0],g=m[1]-p[1],k=m[2]-p[2]
+      let a=v*k-w*g,b=w*l-u*k,c=u*g-v*l,d=p[0]*a+p[1]*b+p[2]*c
+      if(d<b*h*.4){a=-a;b=-b;c=-c;d=-d}
+      if(b<-1e-9)continue
+      let s=0
+      for(;s<points.length;s++){
+        const f=points[s]
+        if(f[0]*a+f[1]*b+f[2]*c>d+1e-8)break
+      }
+      if(s<points.length)continue
+      const len=Math.hypot(a,b,c)
+      if(len<1e-8)continue
+      a/=len;b/=len;c/=len;d=d/len+a*x+c*z
+      planes23.push([a,b,c,d]);wall(a,b,c,d)
+      faces.push(a*(v*k-w*g)+b*(w*l-u*k)+c*(u*g-v*l)>0?[p,m,q]:[p,q,m])
+    }
+  }
+  // Extrusion by the player's square footprint gives two additional sets
+  // of support planes. The silhouettes in XY and ZY clip exact corners.
+  for(const axis of [0,2])for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+    const p=points[i],q=points[j]
+    let a=q[1]-p[1],b=p[axis]-q[axis],d=a*p[axis]+b*p[1]
+    if(Math.abs(a)<1e-7)continue
+    if(d<b*h*.4){a=-a;b=-b;d=-d}
+    if(b<0||points.some(v=>v[axis]*a+v[1]*b>d+1e-8))continue
+    if(axis===0)wall(a,b,0,d+a*x);else wall(0,b,a,d+a*z)
+  }
+  return {x,y:0,z,w:2*W,d:2*D,h,k:"rock",c:0,m:"cliff",rock38:{walls,faces},planes23}
+}
+function rockTop38(o,x,z,r){
+  if(Math.abs(x-o.x)>=o.w*.5+r||Math.abs(z-o.z)>=o.d*.5+r)return -Infinity
+  let top=o.h
+  const walls=o.rock38.walls
+  for(let j=0;j<walls.length;j++){
+    const a=walls[j],room=a[3]+r*a[4]-x*a[0]-z*a[2]
+    if(room<=1e-9)return -Infinity
+    if(room<a[1]*top)top=room/a[1]
+  }
+  return top
+}
+function rockSlide38(o,p,r,free){
+  const walls=o.rock38.walls
+  let n,depth=Infinity
+  for(let j=0;j<walls.length;j++){
+    const a=walls[j],d=a[3]+a[4]*r-p.x*a[0]-p.y*a[1]-p.z*a[2]
+    if(d<depth){depth=d;n=a}
+  }
+  if(depth<=0)return true
+  const x=p.x+n[0]*(depth+.0001),z=p.z+n[2]*(depth+.0001)
+  if(Math.abs(x)>67||Math.abs(z)>53||!free(x,z))return false
+  p.x=x;p.z=z
+  return true
+}
+function rockClear38(o,y,x,z,X,Z,r){
+  const walls=o.rock38.walls
+  let near=0,far=1
+  for(let j=0;j<walls.length;j++){
+    const a=walls[j],d=a[3]+a[4]*r-x*a[0]-y*a[1]-z*a[2]
+    const speed=a[0]*(X-x)+a[2]*(Z-z)
+    if(Math.abs(speed)<1e-9){if(d<=0)return true;continue}
+    if(speed>0)far=Math.min(far,d/speed)
+    else near=Math.max(near,d/speed)
+    if(far<near)return true
+  }
+  return false
+}
+function rockRay38(b,x,y,z,vx,vy,vz,limit){
+  let begin=0,end=limit
+  const planes=b.planes23
+  for(let j=0;j<planes.length;j++){
+    const a=planes[j],speed=a[0]*vx+a[1]*vy+a[2]*vz
+    const d=a[3]-a[0]*x-a[1]*y-a[2]*z
+    if(Math.abs(speed)<1e-11){if(d<=1e-9)return limit;continue}
+    if(speed>0)end=Math.min(end,d/speed)
+    else begin=Math.max(begin,d/speed)
+    if(end<=begin+1e-7)return limit
+  }
+  return begin
+}
+function rockFlight38(b,x,y,z,vx,vy,vz,limit,r){
+  const planes=b.planes23
+  let enter=0,normal
+  for(let pass=0;pass<=planes.length;pass++){
+    const X=x+vx*enter,Y=y+enter*(vy-10*enter),Z=z+vz*enter
+    let next=enter,closest,depth=Infinity
+    for(let j=1;j<planes.length;j++){
+      const a=planes[j],f=a[0]*X+a[1]*Y+a[2]*Z-a[3]-r
+      if(-f<depth){closest=a;depth=-f}
+      if(f<=1e-9)continue
+      const g=10*a[1],v=a[0]*vx+a[1]*(vy-20*enter)+a[2]*vz
+      if(g<1e-10&&v>=-1e-10)return
+      const dt=g<1e-10?-f/v:v<0?2*f/(Math.sqrt(v*v+4*g*f)-v):(v+Math.sqrt(v*v+4*g*f))/(2*g)
+      if(enter+dt>=limit)return
+      if(enter+dt>next){next=enter+dt;normal=a}
+    }
+    if(next===enter){
+      if(!normal){
+        normal=closest
+        if(normal[0]*vx+normal[1]*vy+normal[2]*vz>=-1e-8)return
+      }
+      return [enter,normal[0],normal[1],normal[2]]
+    }
+    enter=next
+  }
+}
 function city(map) {
   if(map===9)return seRidgePlan();
     if(map===8)return seHubPlan();
@@ -2054,7 +2191,7 @@ function city(map) {
   }
   if (map === 2) {
     let rock = function(x, z, r2, h) {
-      disc(x, z, r2, h, "cliff", "rock");
+      boxes.push(rock38(x,z,r2,h));
       prop("rock", x, z, 0, r2, h);
     }, tree = function(x, z, r2, h, t = "tree") {
       if (r2 >= 1.75) disc(x, z, r2, h * 0.81, "bark", "wood");
@@ -2178,6 +2315,7 @@ function city(map) {
       block(21, 26, s * 29, s * 32, 0, 5, "ruin");
       for (let i = 0; i < 3; i++) tree(-40 + i * 2, s * (47 - i * 4), 0.79, 11 + i * 2, "palm");
     }
+    for(const side38 of [-1,1])boxes.push(rock38(8.5*side38,53.17,4.38,13.09),rock38(6.52*side38,51.38,2.37,4.92));
     prop("cascade", 0, 51.6, 0, 9.7, 12);
     tree(-29, 1, 3.48, 21, "banyan");
     deck(-35, -16, -14, -6);
@@ -2696,6 +2834,11 @@ function seFlightSpan13(solids,from,vx,vy,vz,age=0,drop=false){
   }
   for(const b of solids){
     const c=b.ang?Math.cos(b.ang):1,s=b.ang?Math.sin(b.ang):0;
+    if(b.rock38){
+      const hit=rockFlight38(b,ox,oy,oz,vx,vy,vz,first,R);
+      if(hit){[first,nx,ny,nz]=hit;support=ny===1?b.h:null}
+      continue
+    }
     const x=(ox-b.x)*c-(oz-b.z)*s,z=(ox-b.x)*s+(oz-b.z)*c;
     const u=vx*c-vz*s,v=vx*s+vz*c,w=b.w*.5+R,d=b.d*.5+R;
     const top=b.y+b.h+R,base=b.y-R;
@@ -3602,7 +3745,8 @@ function takeLadder(p, i, dt) {
   return true;
 }
 var extent = (o, w) => o.ang ? Math.abs(Math.cos(o.ang)) * (w ? o.w : o.d) + Math.abs(Math.sin(o.ang)) * (w ? o.d : o.w) : w ? o.w : o.d;
-function intersects(o, x, z, radius = r) {
+function intersects(o, x, z, radius = r, feet=0) {
+  if(o.rock38)return rockTop38(o,x,z,radius)>feet+1e-6;
   const dx = x - o.x, dz = z - o.z;
   if (!o.ang) return Math.abs(dx) < o.w / 2 + radius && Math.abs(dz) < o.d / 2 + radius;
   const c = Math.cos(o.ang), s = Math.sin(o.ang);
@@ -3660,7 +3804,7 @@ function blockBodies(p, all, boxes, x0, z0) {
       if (q.id !== p.id && q.hp && sameLevel(p, q) && (x - q.x) ** 2 + (z - q.z) ** 2 < bodySize * bodySize - 1e-5)
         return false;
     for (const o of localSolids(boxes, x, z))
-      if (o.y < p.y + bodyY(p) - 1e-3 && (o.k === "edge" || o.y + o.h > p.y + 1e-3) && intersects(o, x, z))
+      if (o.y < p.y + bodyY(p) - 1e-3 && (o.k === "edge" || o.y + o.h > p.y + 1e-3) && intersects(o, x, z, r,p.y))
         return false;
     return true;
   };
@@ -3670,7 +3814,7 @@ function blockBodies(p, all, boxes, x0, z0) {
     for(let j=1;j<=steps;j++){
       const px=x0+(x-x0)*j/steps,pz=z0+(z-z0)*j/steps;
       for (const o of localSolids(boxes,px,pz))
-        if(o.y<p.y+bodyY(p)-.002 && o.y+o.h>p.y+.002 && intersects(o,px,pz)) return false;
+        if(o.y<p.y+bodyY(p)-.002 && o.y+o.h>p.y+.002 && intersects(o,px,pz,r,p.y)) return false;
     }
     return true;
   };
@@ -3804,21 +3948,22 @@ function walkWorld(p, i, dt, b, predict = false) {
   const advance = (a, v2) => {
     const original = p[a];
     p[a] += v2 * dt;
+    if(!ridge && Math.abs(p[a])>(a==="x"?X:53) && b.some(q=>q.rock38))p[a]=a==="x"?clamp(p[a],-X,X):clamp(p[a],-53,53);
     for (let o of b) {
-      if (!intersects(o, p.x, p.z) || o.y >= p.y + height || o.k !== "edge" && p.y >= o.h + o.y - 1e-3)
-        continue;
-      const top = o.y + o.h;
+      const top=o.rock38?rockTop38(o,p.x,p.z,r):o.h+o.y;
+      if ((!o.rock38&&!intersects(o,p.x,p.z)) || o.y >= p.y + height || o.k !== "edge" && p.y >= top-1e-3) continue;
       const flight = o.k === "step" && (a === "x" && (o.f === 1 ? v2 > 0 : o.f === 2 && v2 < 0) || a === "z" && (o.f === 3 ? v2 > 0 : o.f === 4 && v2 < 0));
       if (o.k !== "rail" && o.k !== "edge" && (p.gnd || flight && top - p.y <= 0.325) && top - p.y <= 0.37) {
         const fits = !b.some(
-          (t) => t.y + t.h > top + 1e-3 && t.y < top + height - 1e-3 && intersects(t, p.x, p.z)
+          (t) => t.y + t.h > top + 1e-3 && t.y < top + height - 1e-3 && intersects(t, p.x, p.z,r,top)
         );
         if (fits) {
           p.y = top;
           continue;
         }
       }
-      const free = (x, z) => !b.some((t) => t.y < p.y + height - 1e-3 && t.y + t.h > p.y + 1e-3 && intersects(t, x, z));
+      const free = (x, z) => !b.some((t) => t.y < p.y + height - 1e-3 && t.y + t.h > p.y + 1e-3 && intersects(t, x, z,r,p.y));
+      if(o.rock38){if(!rockSlide38(o,p,r,free))p[a]=original;continue}
       if (o.ang) {
         const c = Math.cos(o.ang), s = Math.sin(o.ang), x = p.x - o.x, z = p.z - o.z;
         const X2 = x * c - z * s, Z2 = x * s + z * c, A = o.w / 2 + r - Math.abs(X2), B = o.d / 2 + r - Math.abs(Z2);
@@ -3863,6 +4008,7 @@ function walkWorld(p, i, dt, b, predict = false) {
   if(ridge&&p.gnd&&p.vy<=0&&Math.abs(p.y-seSnowY(z0))<.02)p.y=floor;
   for (const o of b)
     if (intersects(o, p.x, p.z, o.k==="bridge" && !o.sill25 ? .075 : r)) {
+      if(o.rock38){const y=rockTop38(o,p.x,p.z,r);if(y<=p.y+.002)floor=Math.max(floor,y);continue}
       if (o.k==="rail" && o.y+o.h <= p.y+.002) {
         const alongX=o.w>o.d;
         const offset=alongX?p.z-o.z:p.x-o.x;
@@ -3981,6 +4127,7 @@ function seRay16(boxes,x,y,z,dx,dy,dz,dist,ix,iy,iz){
     j++;
     for(let k=a.start;k<a.end;k++){
       const rec=rows[k],b=rec.b;
+      if(b.rock38){dist=rockRay38(b,x,y,z,dx,dy,dz,dist);continue}
       if(b.ang){
         const X=x-b.x,Z=z-b.z,c=rec.cos,s=rec.sin;
         dist=Math.min(dist,ray(X*c-Z*s,y,X*s+Z*c,1/(dx*c-dz*s||1e-8),iy,1/(dx*s+dz*c||1e-8),0,b.y,0,rec.w,b.h,rec.d));
@@ -4080,6 +4227,7 @@ function wall(b, x, y, z, dx, dy, dz, max = 110, layers) {
   if(!layers && b.length>=42) return seRay16(b,x,y,z,dx,dy,dz,D,ix,iy,iz);
   for (let o of b) {
     const soft = layers && lightPanel(o) ? layers : void 0;
+    if(o.rock38){D=rockRay38(o,x,y,z,dx,dy,dz,D);continue}
     if (o.ang) {
       const c = Math.cos(o.ang), s = Math.sin(o.ang), X2 = x - o.x, Z2 = z - o.z;
       D = Math.min(
@@ -4132,7 +4280,7 @@ var Nav = class {
           (o) => o.k === "step" && Math.abs(o.y + o.h - h) < 1e-3 && (o.w > 1 && Math.abs(o.x - cell.x) > o.w / 2 - 0.33 || o.d > 1 && Math.abs(o.z - cell.z) > o.d / 2 - 0.33)
         ))
           continue;
-        if (!q.some((o) => o.y < h + 1.83 && o.y + o.h > h + 1e-3) && a < 4 * N) {
+        if (!q.some((o) => o.y < h + 1.83 && o.y + o.h > h + 1e-3 && (!o.rock38||rockTop38(o,cell.x,cell.z,.360001)>h+.001)) && a < 4 * N) {
           this.y[a] = h;
           this.links.set(a, []);
           a += N;
@@ -4224,6 +4372,7 @@ function clearance27(boxes,x,y,z,X,Y,Z){
   for(let i=0;i<nearby.length;i++){
     const o=nearby[i];
     if(o.y>=head||o.y+o.h<=top||o.k==="step")continue;
+    if(o.rock38){if(!rockClear38(o,top,x,z,X,Z,.355))return false;continue}
     const w=o.w*.5+.355,d=o.d*.5+.355;
     let a=cx-o.x,b=cz-o.z,u=hx,v=hz;
     if(o.ang){
@@ -5392,7 +5541,7 @@ function replaceMotion21(g,a,t,cap=10){
     const x=a.x+dx*k/steps,y=a.y+dy*k/steps,z=a.z+dz*k/steps;
     const height=(a.c||work.c)&&k<steps?1.24:bodyY(work);
     for(const o of localSolids(boxes,x,z))
-      if(o.y<y+height-.002&&o.y+o.h>y+.002&&intersects(o,x,z))return false;
+      if(o.y<y+height-.002&&o.y+o.h>y+.002&&intersects(o,x,z,r,y))return false;
     for(const b of g.list)
       if(b.id!==a.id&&b.hp&&y+height>b.y+.002&&b.y+bodyY(b)>y+.002&&
         (b.x-x)**2+(b.z-z)**2<bodySize*bodySize-1e-5)return false;
