@@ -92,6 +92,26 @@ var botPerch = (map, t) => map===8 ? seHubPoints(true)[t?3:4] : map === 9 ? seRi
 var precision = (n) => Math.round(n * 1e3) / 1e3;
 // The plan is shared by local simulation, multiplayer and the scene builder.
 // Ground floor + a continuous raised span. Coordinates in metres, Y is up.
+function gallery34(part,boxes){
+  for(const side of [-1,1]){
+    const edge=side<0?-6.5:19.5
+    const axis=edge+side*1.23
+    part('bridge','gallery34',axis,0,2.46,60,.58,5.22)
+    part('wall','vitrine34',edge+side*2.43,0,.66,60,5.22,5.8)
+    part('rail','balcony34',edge,0,.16,60,1.16,5.8)
+    for(let k=-2;k<=2;k+=2)part('wall','flora34',edge+side*.294,k*12,.568,4.98,.65,5.8)
+    for(const sign of [-1,1]){
+      for(let j=0;j<20;j++){
+        const y=(j+1)*.29,z=sign*(42.87-.66*j),h=Math.min(.47,y)
+        part('step','galleryStep34',axis,z,2.34,.66,h,y-h)
+        boxes[boxes.length-1].f=sign>0?4:3
+        // One guard segment per two treads, leaving space under the stairs.
+        if(!(j%2))for(const dir of [-1,1])
+          part('rail','galleryHand34',axis+dir*1.10,z-sign*.33,.11,1.32,1.38,y-.06)
+      }
+    }
+  }
+}
 function seMallPlan() {
   const boxes = [], shops = [], doors = [];
   function part(k,m,x,z,w,d,h,y=0,shop=-1) {
@@ -169,21 +189,22 @@ function seMallPlan() {
     // Separate cross aisles beyond each row of shops.
     prop("planter",-16,side*34,6,2,1.12);
     prop("seat",-16,side*35.6,4,1.2,.95);
-    prop("ad",-7,side*37,4,1,2.8);
+    prop("ad",-11.8,side*37,4,1,2.8);
     prop("ad",7,side*37,4,1,2.8);
-    prop("kiosk",19,side*38,6,3,2.55);
+    prop("kiosk",15,side*38,6,3,2.55);
     prop("planter",26,side*34,5,2,1.12);
     for(const x of [-30,30]) {
       prop("planter",x,side*44,2,7,1.12);
       prop("seat",x*.94,side*44,1.2,5,.95);
     }
     prop("bin",-22.9,side*31,1,1,1.22);
-    prop("bin",21,side*31,1,1,1.22);
+    prop("bin",23.5,side*31,1,1,1.22);
     // Islands on the bridge, offset so a player can still run the full length.
     prop("planter",side*2.32,side*9,1.5,4,1.05,3.2);
     prop("seat",-side*2.28,side*22,1.35,4,.95,3.2);
   }
   prop("ad",-30.5,0,5,1,2.8);
+  gallery34(part,boxes);
   return {boxes, decor:[], shops, doors};
 }
 
@@ -1241,7 +1262,47 @@ function seSnowRide(p,i,dt,lift,predict){
  }
  return true
 }
+function cabinContact34(p,lift){
+  if(p.cab||p.climb||!p.hp||Math.abs(p.z)<50)return
+  const height=p.c?1.24:1.82,rx=2.168,rz=2.108
+  for(const car of lift.cars){
+    const dx=p.x-car.x,dz=p.z-car.z
+    if(Math.abs(dx)>=rx||Math.abs(dz)>=rz||p.y+height<=car.y-.20||p.y>=car.y+2.58)continue
+    // Prefer the nearest exterior face. A slight margin leaves enough room
+    // to walk back into an open door without oscillating against the shell.
+    const xDir=Math.sign(dx)||-Math.sign(car.x)||1,zDir=Math.sign(dz)||Math.sign(car.z)||1
+    const xs=car.x+xDir*(rx+.075)-p.x,zs=car.z+zDir*(rz+.075)-p.z
+    const g=lift.g
+    const clear=(x,z)=>{
+      for(const o of g.boxes){
+        if(o.y>=p.y+height-.001||o.y+o.h<=p.y+.001)continue
+        if(Math.abs(o.x-x)<o.w*.5+.355&&Math.abs(o.z-z)<o.d*.5+.355)return false
+      }
+      for(const other of lift.cars)if(other!==car&&Math.abs(other.x-x)<rx&&Math.abs(other.z-z)<rz&&p.y<other.y+2.58&&p.y+height>other.y-.2)return false
+      for(const q of g.list||[])if(q!==p&&q.id!==p.id&&q.hp&&!q.cab&&Math.abs(q.y-p.y)<1.78&&(x-q.x)**2+(z-q.z)**2<.71*.71)return false
+      return true
+    }
+    function push(x,z){
+      const n=Math.ceil(Math.max(Math.abs(x),Math.abs(z))/.15)
+      for(let j=1;j<=n;j++)if(!clear(p.x+x*j/n,p.z+z*j/n))return false
+      p.x+=x;p.z+=z
+      if(x)p.vx=Math.sign(x)*Math.max(2.25,Math.sign(x)*p.vx)
+      if(z)p.vz=Math.sign(z)*Math.max(2.25,Math.sign(z)*p.vz)
+      p.slide=p.dash=0
+      return true
+    }
+    // An arriving car must nudge a person back onto the platform. Choosing
+    // its leading corner each tick would instead sweep them off the far end.
+    const platformEdge=Math.abs(car.x)>13.2&&Math.abs(dx)>1.38&&Math.abs(p.z)>55.8&&Math.abs(p.z)<65.6
+    if(platformEdge||Math.abs(xs)<=Math.abs(zs)){if(push(xs,0)||push(0,zs))return}
+    else if(push(0,zs)||push(xs,0))return
+    // Obstructed by a rail or a teammate. Try sliding around the corner
+    // before giving up. Never teleport across walls or inflict crush damage.
+    for(const side of [-1,1])if(push(xs,side*.74)||push(side*.74,zs))return
+  }
+}
 function seRidgePost(p,lift,predict){
+ cabinContact34(p,lift);
  if(p.cab&&!p.cabEntry){
   const car=lift.cars[p.cab-1];
   p.cabX=Math.max(-1.488,Math.min(1.488,p.x-car.x));p.x=car.x+p.cabX;
@@ -2278,7 +2339,7 @@ function gun(name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, d
   return { name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, desc, pellets, burst };
 }
 
-  const socket20=[[31,15,39,47,519,1],[31,11,39,39,7,1],[31,23,7,15,519,1],[15,31,23,47,519,1050631],[15,15,1,1,257,1],[31,9,13,1,37,9249],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,16912393],[7,15,39,47,13,135313],[7,23,1,65,69,1],[3,7,1,65,65,1],[1,1,1,1,1,1],[3,7,1,65,69,4751617],[7,11,1,65,69,8404993],[1,5,65,1,65,1],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,519,1],[7,1,19,1,7,1],[31,7,39,39,519,1],[7,23,19,1,519,1],[31,11,1,47,7,1],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,2375681]];
+  const socket20=[[31,15,39,47,519,16785409],[31,11,39,39,7,1],[31,23,7,15,519,33793],[15,31,23,47,519,524545],[15,15,1,1,257,1],[31,9,13,1,37,1057],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,135177],[7,15,39,47,13,131217],[7,23,1,65,69,524545],[3,7,1,65,65,37748737],[1,1,1,1,1,1],[3,7,1,65,69,524545],[7,11,1,65,69,8404993],[1,5,65,1,65,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,519,1048581],[7,1,19,1,7,1],[31,7,39,39,519,2097155],[7,23,19,1,519,1050625],[31,11,1,47,7,1],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,278529],[31,9,1,19,129,66049],[15,15,1,47,1,524291]];
   
 // A single table for the workshop, HUD and both game simulations.
 // Cache immutable variants and leave the factory weapons untouched.
@@ -2304,6 +2365,7 @@ function tune20(g,m) {
   if(a===2)v.damage*=.94;
   if(a===3){v.damage=97;v.pellets=1;v.hip*=.6;v.ads=.003}
   if(a===4||a===24)v.damage=7;
+  if(a===25){v.pellets=6;v.damage=9;v.hip=.082;v.ads=.05}
   if(a===5)v.damage*=.65;
   if(a===6)v.ads*=.6;
   if(a===7){v.pellets+=4;v.damage*=.75;v.hip*=1.17;v.ads*=1.25}
@@ -2359,12 +2421,12 @@ function tickBurns26(game,dt){
 }
 function handling20(id,m){
   const [opt=0,l=0,s=0,g=0,mag=0,a=0]=m||[];
-  const speed=(id===29?.82:1)+[0,.2,0,.12,.25][l]+[0,.15,0,.12,.22,-.09,0][s]+[0,0,.08,.05,-.12,0,.06][g]-(mag===9?.05:0)+(a===13?.18:a===10?.15:0);
+  const speed=(id===29?.82:id===31?.77:id===32?.92:1)+[0,.2,0,.12,.25][l]+[0,.15,0,.12,.22,-.09,0][s]+[0,0,.08,.05,-.12,0,.06][g]-(mag===9?.05:0)+(a===13?.18:a===10?.15:0);
   const kick=(l===4?1.06:1)*[1,1,.8,.88,1.08,.74,.8][s]*[1,.78,.92,1,.71,.87,.86][g]*(a===2?.82:a===1?1.05:a===9?1.16:a===16?.74:a===6?.88:a===20?.78:a===21?1.2:a===22?1.15:1);
   return {speed,kick}
 }
 function armSockets19(id){return Number.isInteger(id)&&socket20[id]||socket20[12]}
-  function armFits19(mask,n){return Number.isInteger(n)&&n>=0&&n<25&&!!(mask&(1<<n))}
+  function armFits19(mask,n){return Number.isInteger(n)&&n>=0&&n<26&&!!(mask&(1<<n))}
   function armMods19(id,values){
     return armSockets19(id).map((mask,i)=>Array.isArray(values)&&armFits19(mask,values[i])?values[i]:0)
   }
@@ -2399,7 +2461,9 @@ function armSockets19(id){return Number.isInteger(id)&&socket20[id]||socket20[12
       gun("M14 EBR",2,74,2.65,15,2.13,0.086,0.00125,0.033,4,"#36393a","四倍镜 · 精确连射"),
       gun("伸缩棍",5,150,2.06,1,0,0,0,0,1,"#363d43","近战 · 快速连击"),
       gun("M249",0,28,12.5,100,4.75,.051,.005,.0185,1.4,"#363d43","弹链供弹 · 持续压制"),
-      gun("ASh-12",0,52,4.55,20,2.48,.047,.0065,.054,1.45,"#30363a","重型无托 · 低射速")
+      gun("峦隼 H12",0,52,4.55,20,2.48,.047,.0065,.054,1.45,"#30363a","重型无托 · 低射速"),
+      gun("B-80 磐石",0,34,9.2,80,4.28,0.057,0.0048,0.024,1.47,"#706451","重型弹箱 · 低速强击"),
+      gun("K-60 迅隼",0,23,13.7,60,3.38,0.041,0.0056,0.0146,1.36,"#405960","紧凑弹鼓 · 快速支援")
 ];
 var primary = (w) => {
   var _a;
@@ -2409,7 +2473,7 @@ var secondary = (w) => {
   var _a;
   return Number.isInteger(w) && ((_a = guns[w]) == null ? void 0 : _a.type) >= 4;
 };
-var modList = [["原装","RDS-1 红点","HWS-2 全息","M3 短镜","LR-5 长镜"],["不安装","L1 战术激光","L2 可见激光","L3 组合激光","L4 微型激光"],["原装","CQ 伸缩托","UR 特种枪托","S1 骨架托","R4 折叠托","PR 可调枪托","M96 木匣托"],["原装","V1 垂直握把","AG 斜握把","HS 止手器","BR 两脚架","G5 指槽握把","P6 防滑握片"],["原装","加长弹匣","短弹匣","SA-20 弹鼓","加长弹仓","加长盒匣","扩容底座","弹链箱","顶置长匣","双联弹匣"],["普通弹","高速弹","减装弹","独头弹","毒气弹","爆炸弹","精密弹","鸟弹","空尖弹","重弹头弹","竞赛级弹","近距扩张弹","鹿弹","轻质芯弹","钨芯穿甲弹","双联弹","重型弹链","龙息弹","双头弹","平头弹","亚音速弹","高密度芯弹","速射弹","小型爆炸弹","瓦斯弹"]];
+var modList = [["原装","RDS-1 红点","HWS-2 全息","M3 短镜","LR-5 长镜"],["不安装","L1 战术激光","L2 可见激光","L3 组合激光","L4 微型激光"],["原装","CQ 伸缩托","UR 特种枪托","S1 骨架托","R4 折叠托","PR 可调枪托","M96 木匣托"],["原装","V1 垂直握把","AG 斜握把","HS 止手器","BR 两脚架","G5 指槽握把","P6 防滑握片"],["原装","加长弹匣","短弹匣","SA-20 弹鼓","加长弹仓","加长盒匣","扩容底座","弹链箱","顶置长匣","双联弹匣"],["普通弹","高速弹","低压弹","独头弹","毒气弹","爆炸弹","精密弹","鸟弹","空尖弹","重弹头弹","竞赛级弹","短程平尖弹","鹿弹","轻质芯弹","钨芯穿甲弹","双联弹","重型弹链","龙息弹","双头弹","平头弹","亚音速弹","高密度芯弹","速射弹","小型爆炸弹","瓦斯弹","微霰弹（鼠弹）"]];
 var safeMods = (m) => modList.map((row, j) => Array.isArray(m) && Number.isInteger(m[j]) && row[m[j]] ? m[j] : 0);
 var paints = [
   ["原厂", 0, ""],
@@ -3095,6 +3159,12 @@ function reboundCue27(g,a,step){
  }
 }
 
+function plume34(x,y,z,age){
+ const a=Math.sin(4.9*x+1.2*z+.29*age)*Math.cos(3.8*z-2.7*y-.19*age)
+ const b=Math.cos(6.3*y+3.1*x-.34*age)*Math.sin(6.1*z-1.6*x+.16*age)
+ const c=Math.sin(8.6*x+1.1*z-.31*age)*Math.sin(8.1*y+6.8*z-.3*age)
+ return Math.sqrt(x*x+y*y+z*z)+.143*a+.109*b+.071*c
+}
 function cloudRadius25(f){
   const age=(f.kind==="vapor27"?(f.r>3?11:5):f.r>4?38.5:7)-f.life;
   const u=Math.min(1,Math.max(0,age/(f.kind==="vapor27"?.45:.95)));
@@ -3112,7 +3182,8 @@ function inSmoke(a,p,q,world){
   const y=(p.y+(p.c?1:1.58)-a.y-.285*r)*lift;
   const dx=q.x-p.x,dz=q.z-p.z,dy=(q.y-p.y+((q.c?1:1.58)-(p.c?1:1.58)))*lift;
   const d=dx*dx+dy*dy+dz*dz;
-  const r2=(r*.945)**2*fade;
+  if(dx*dx+dz*dz+(dy/lift)**2<1.35**2)return false;
+  const r2=(r*1.16)**2*fade;
   const u=-(x*dx+y*dy+z*dz)/(d+1e-10);
   const t=Math.max(0,Math.min(1,u));
   const h=x+t*dx,v=y+t*dy,k=z+t*dz;
@@ -3121,6 +3192,7 @@ function inSmoke(a,p,q,world){
   function reachable(at){
     const vx=x+dx*at,vy=(y+dy*at)/lift+.285*r-.24,vz=z+dz*at;
     if(vy<-.30||vx*vx+vz*vz+(y+dy*at)**2>r2)return false;
+    if(plume34(vx/r,(y+dy*at)/r,vz/r,-a.life)>.84)return false;
     const m=Math.hypot(vx,vy,vz);
     return m<.02||world.stop(a.x,a.y+.24,a.z,vx/m,vy/m,vz/m,m)>=m-.012;
   }
@@ -3282,12 +3354,34 @@ function restoreMods20(actor,other){
   actor.mods=gunMods20(actor);
 }
 
+function advanceTube34(p,g,dt,events){
+  const cycle=Math.round(g.load*24)*.01
+  const gate=cycle*.25,before=p.reload
+  if(before<=0){
+    p.reload=cycle+.20
+    p.burst=0
+    return
+  }
+  const left=before-dt
+  if(before>gate&&left<=gate&&p.ammo[8]<g.mag){
+    p.ammo[8]++
+    ;(p.debt20||=[])[8]=0
+    events.push(['shell34',p.id])
+  }
+  if(left>0)p.reload=left
+  else if(p.ammo[8]<g.mag)p.reload=cycle+left
+  else{
+    p.reload=0
+    if(p.bot)p.rest=.32
+  }
+}
 function rounds20(p,spawn){
  for(const id of [p.main,p.side]){
    const v=tune20(guns[id],gunMods20(p,id));
    const limit=v.mag;
    p.debt20 ||= [];
    if(spawn){p.ammo[id]=limit;p.debt20[id]=0}
+   else if(id===8){p.ammo[8]=Math.min(limit,p.ammo[8]||0);p.debt20[8]=0}
    else {
      const spent=(p.limit20?.[id]??guns[id].mag)-p.ammo[id]+(p.debt20[id]||0);
      p.debt20[id]=Math.max(0,spent-limit);
@@ -4223,8 +4317,8 @@ function emitImpact20(game,p,mark){
   if(!mark?.hit)return;
   const {x,y,z,kind}=mark,gas=kind===4;
   if(kind===24){
-    if(p.w!==8)return;
-    game.fields.push({x,y,z,id:p.id,t:p.t,w:p.w,kind:"vapor27",life:5,r:2.65});
+    if(p.w!==0)return;
+    game.fields.push({x,y,z,id:p.id,t:p.t,w:p.w,kind:"vapor27",life:5,r:1.65});
     game.events.push(["pop",p.id,x,y,z,28]);
     heatVapor27(game);return
   }
@@ -4467,7 +4561,7 @@ var Game = class {
       const layers = [];
       layers.ap23=p.mods?.[5]===14;layers.impact23=!!special20||p.mods?.[5]===17;
       let D=this.stop(x,y,z,dx,dy,dz,110,layers);
-      let enemy, head = false;
+      let enemy, head = false, low34=false;
       for (let o of this.list)
         if (o.t !== p.t && o.hp > 0) {
           const ox = 1 / (dx || 1e-7), oy = 1 / (dy || 1e-7), oz = 1 / (dz || 1e-7);
@@ -4477,7 +4571,7 @@ var Game = class {
           if (Math.min(m, b) < D) {
             enemy = o;
             D = Math.min(m, b);
-            head = m <= b;
+            head = m <= b;low34=!head&&y+dy*D-q.y<(q.c?.28:.47);
           }
         }
       if (this.range) {
@@ -4496,7 +4590,7 @@ var Game = class {
         );
         const screens = layers.reduce((n, t) => n + Number(t < D), 0);
         const multiplier = seLoss23(layers,D,g.type,p.mods?.[5]);
-        const nominal = hitPower25(p.w,g,head,p.bot) * falloff;
+        const nominal = Math.min(low34&&g.type===2?95:Infinity,hitPower25(p.w,g,head,p.bot)*falloff)*(p.mods?.[5]===25?Math.max(.22,1-D*.046):1);
         const passed = g.type === 2 && !p.bot && screens === 1 && nominal >= 100 ? Math.max(100, nominal * multiplier) : nominal * multiplier;
         d.d += Math.max(
           1,
@@ -4949,7 +5043,9 @@ var Game = class {
       }
       i.item = false;i.castYaw=i.castPitch=undefined;
       const g = tune20(guns[p.w],p.mods);
-      if (p.reload > 0) {
+      if(p.w===8&&p.reload>0&&p.ammo[8]>0&&(i.shoot||p.tapFire)){p.reload=0;i.re=false}
+      if(p.w===8&&(p.reload>0||((i.re||!p.ammo[8])&&p.ammo[8]<g.mag&&p.chg<=0)))advanceTube34(p,g,dt,this.events);
+      else if (p.reload > 0) {
         if ((p.reload -= dt) <= 0) {
           if (p.bot) p.rest = 0.32;
           p.ammo[p.w] = g.mag;(p.debt20||=[])[p.w]=0;
@@ -5332,6 +5428,14 @@ class Hub {
   
     } else if (!r2.game) return;
     else {
+      if(!r2.open&&!r2.ranked){
+        const game34=r2.game;
+        if(!game34.remote21&&!game34.list.some(a=>a.id!==p.slot&&a.t===p.slot%2)){
+          game34.add(p.slot,"替补 · "+(p.slot+1),true,0);
+        }else game34.drop(p.slot);
+        r2.motion=true;
+        return
+      }
       r2.game.drop(p.slot);
       const team = r2.members[0].slot % 2;
       if (r2.members.every((a) => a.slot % 2 === team) && (!r2.fill || r2.ranked)) {
@@ -5355,7 +5459,7 @@ class Hub {
       p.seq=0; p.timeline21=null; p.active = Date.now();
     }
     for (const p of r2.members)
-      push(p, { op: "start", map: r2.map, mode: r2.mode, difficulty:g.difficulty, slot: p.slot, looks30:Object.fromEntries(r2.members.map(player=>[player.slot,(function validLook30(v){return Number.isInteger(v)&&v>=0&&v<16?v:0})(player.look30)])), s: g.state(), ranked: r2.ranked });
+      push(p, { op: "start", ...(!r2.open&&!r2.ranked&&r2.match?{private34:{code:r2.code,match:r2.match,host:r2.members[0]===p}}:{}), map: r2.map, mode: r2.mode, difficulty:g.difficulty, slot: p.slot, looks30:Object.fromEntries(r2.members.map(player=>[player.slot,(function validLook30(v){return Number.isInteger(v)&&v>=0&&v<76?v:0})(player.look30)])), s: g.state(), ranked: r2.ranked });
   }
   async hear(p, raw) {
     var _a, _b, _c, _d, _e, _f;

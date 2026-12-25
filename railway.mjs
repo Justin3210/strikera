@@ -185,7 +185,16 @@ function depart(p,kind){
 }
 function control(m){
   const p=online.get(m.id);
-  if(m.kind==='out'){
+  if(m.kind==='halt34'){
+      const r=hub.rooms.get(m.code)
+      if(!r||r.open||r.ranked||!m.match||r.match!==m.match)return
+      for(const peer of r.members){
+        if(peer.room===r.code){peer.room="";peer.seq=0;peer.stamp=0;peer.timeline21=null}
+      }
+      hub.rooms.delete(r.code)
+      return
+    }
+    if(m.kind==='out'){
     if(!p)return;
     if(m.msg.op==='room'&&!p.want)return;
     emit(p,m.msg)
@@ -253,7 +262,7 @@ function connect(){
     try{
       const data=JSON.parse(raw.toString());
       if(ch.socket!==s){
-        if(data.ready!==21||!(data.release>=29))throw Error('version');
+        if(data.ready!==21||!(data.release>=29)||data.arsenal34!==33)throw Error('version');
         ch.resume(s,data.ack);ever=true;attempt=0;accounts='connected'
       }else ch.receive(data)
     }catch{reset('账号通道同步失败，请重新登录')}
@@ -278,7 +287,7 @@ setInterval(service,500).unref();
 setInterval(()=>{channel?.send('[-1,0]')},4500).unref();
 setInterval(()=>{if(hub.rooms.size)hub.advance();else hub.lastTime=Date.now()},1000/30).unref();
 setInterval(()=>{for(const p of online.values())if(Date.now()-p.last>45000)p.ws.terminate()},5000).unref();
-const allowed=new Set(['auth','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start']);
+const allowed=new Set(['auth','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start','stop34']);
 function packet(p,raw,bin){
   if(bin||p.detached||!online.has(p.id))return;
   const t=Date.now();
@@ -301,6 +310,7 @@ function packet(p,raw,bin){
   if(m.op==='leave'){depart(p,'leave');return}
   if(!allowed.has(m.op))return;
   if(raw.length>15500&&(m.op!=='portal'||m.action!=='feedback'||p.room))return;
+  if(m.op==='join'&&m.arsenal34!==33)return emit(p,{op:'error',msg:'游戏版本过旧，请刷新页面更新至 V29.4 再加入对局'})
   if(m.op==='join'&&!p.room){p.want=true;p.equip26=equipment26(m)}
   channel.write({kind:'lobby',id:p.id,raw:raw.toString()})
 }
@@ -312,7 +322,7 @@ function direct29(req,socket,head){
     const id=++counter;
     const p={ws,id,room:'',last:Date.now(),epoch:Date.now(),actions:0,count:0,bulk:0,floodAt:Date.now(),seq:0,emit21:m=>emit(p,m)};
     online.set(id,p);hub.clients.add(p);
-    emit(p,{op:'hello',version:21,release:29,route:'railway',region});
+    emit(p,{op:'hello',version:21,release:29,arsenal34:33,route:'railway',region});
     if(configured){
       if(!channel){again=0;connect()}
       const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']?.split(',').at(-1)||socket.remoteAddress).trim();
