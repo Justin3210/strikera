@@ -62,10 +62,10 @@ async function run(){
     } finally {reader.cancel().catch(()=>{})}
     result(0,true,'HTTP '+res.status)
     const version=html.match(/<title>[^<>]*(V[0-9]+)<\/title>/i)?.[1]
-    const right=version==='V29'&&html.includes('name="game-revision" content="B7A42F"'),address=html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
-    result(1,right,right?'V29.3 · B7A42F':'版本不一致')
+    const right=version==='V29'&&html.includes('name="game-revision" content="9C9842"'),address=html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
+    result(1,right,right?'V29.4 · 9C9842':'版本不一致')
     result(2,address,address?'双线择优 · 协议 21':'未找到新版线路')
-    msg.textContent=right&&address?'V29.3 已配置双线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
+    msg.textContent=right&&address?'V29.4 已配置双线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
   }catch(error){
     result(0,false,ctrl.signal.aborted?'超时':'未完成')
     outs[1].textContent=outs[2].textContent='未检测'
@@ -79,10 +79,10 @@ qs('#pick').onchange=async function(){
   if(!window.crypto?.subtle){note.textContent='请通过 HTTPS 打开本页。';return}
   note.textContent='正在校验文件…'
   try{
-    if(f.size!==21649694)throw Error()
+    if(f.size!==22289423)throw Error()
     const bytes=await f.arrayBuffer()
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
-    if(hash!=='fe7cac8ffced99e0d47e9c541d85d80c8aead664fc6032aa78d7525553c757f2')throw Error()
+    if(hash!=='dd2c5b9ae5a4396f2b8923111b82997a7bae50aa7596912311d5ffe0d507f9f3')throw Error()
     const addr=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}))
     const open=document.createElement('a')
     open.href=addr;open.textContent='打开已校验的本地版'
