@@ -3064,7 +3064,7 @@ var inField = (a, p) => Math.abs(p.y - a.y) < 2.3 && (a.x - p.x) ** 2 + (a.z - p
 // one damage evaluation per player even if the canisters land on top of one another.
 function blast29(g,p,cluster,clearView){
   for(const q of g.list){
-    if(!q.hp)continue
+    if(!q.hp||(q.t===p.t&&q.id!==p.id))continue
     let margin=Infinity,nearest=null
     for(const c of cluster){
       // Radius is measured at ground level. A tall cloud's visual centre
