@@ -79,10 +79,10 @@ qs('#pick').onchange=async function(){
   if(!window.crypto?.subtle){note.textContent='请通过 HTTPS 打开本页。';return}
   note.textContent='正在校验文件…'
   try{
-    if(f.size!==21649685)throw Error()
+    if(f.size!==21649694)throw Error()
     const bytes=await f.arrayBuffer()
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
-    if(hash!=='9ad0405f1e0fdf7c1b76745a440dd3c2445939fb2cfc30e1b863e5a807c16738')throw Error()
+    if(hash!=='fe7cac8ffced99e0d47e9c541d85d80c8aead664fc6032aa78d7525553c757f2')throw Error()
     const addr=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}))
     const open=document.createElement('a')
     open.href=addr;open.textContent='打开已校验的本地版'
