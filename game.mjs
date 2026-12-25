@@ -2332,14 +2332,37 @@ var objectives = (m) => m===8 ? seHubPoints(true) : m === 9 ? seRidgeObjectives(
   { x: [-51, -44, -52, -32][m], z: [-2, -1, 3, 5][m] },
   { x: [44, 52, 53, 31][m], z: [-1, 4, -3, 6][m] }
 ];
-var nextZone = (n) => [3, 2, 4, 1, 0][n];
+function nextHill36(game,random=Math.random){
+  if(!game.hills36?.length){
+    const last=game.nextZone36
+    const ids=game.points.map((_,i)=>i).filter(i=>{
+      const p=game.points[i]
+      return Number.isFinite(p?.x)&&Number.isFinite(p?.z)
+    })
+    if(ids.length<2)throw Error('Invalid hill rotation')
+    for(let i=ids.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1))
+      ;[ids[i],ids[j]]=[ids[j],ids[i]]
+    }
+    if(ids[0]===last){
+      const j=1+Math.floor(random()*(ids.length-1))
+      ;[ids[j],ids[0]]=[ids[0],ids[j]]
+    }
+    game.hills36=ids
+  }
+  return game.hills36.shift()
+}
+function advanceHill36(game){
+  game.zone=game.nextZone36??nextHill36(game)
+  game.nextZone36=nextHill36(game)
+}
 
 // src/data.ts
 function gun(name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, desc, pellets = 1, burst = 0) {
   return { name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, desc, pellets, burst };
 }
 
-  const socket20=[[31,15,39,47,519,16785409],[31,11,39,39,7,1],[31,23,7,15,519,32801],[15,31,23,47,519,524545],[15,15,1,1,257,1],[31,9,13,1,37,1057],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,16912393],[7,15,39,47,13,131217],[7,23,1,65,69,524545],[3,7,1,65,65,37748737],[1,1,1,1,1,1],[3,7,1,65,69,524545],[7,11,1,65,69,8404993],[1,5,65,1,65,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,527,1048581],[7,1,19,1,15,1],[31,7,39,39,519,2097155],[7,23,19,1,519,1050625],[31,11,1,47,15,33],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,278529],[31,9,1,19,129,66049],[15,15,1,47,1,524291]];
+  const socket20=[[31,15,39,47,519,16785409],[31,11,39,39,7,1],[31,23,7,15,519,32801],[15,31,23,47,519,524545],[15,15,1,1,257,1],[31,9,13,1,37,1057],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,16912393],[7,15,39,47,13,131217],[7,23,1,65,69,524545],[3,7,1,65,65,37748737],[1,1,1,1,1,1],[3,7,1,65,69,524545],[7,11,1,65,69,8404993],[1,5,65,1,67,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,527,1048581],[7,1,19,1,15,1],[31,7,39,39,519,2097155],[7,23,19,1,519,1050625],[31,11,1,47,15,33],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,278529],[31,9,1,19,129,66049],[15,15,1,47,1,524291]];
   
 // A single table for the workshop, HUD and both game simulations.
 // Cache immutable variants and leave the factory weapons untouched.
@@ -2361,6 +2384,15 @@ function tune20(g,m) {
   let v={...g};
   v.mag=mag===3?(g.name==="AUG"?60:g.name==="MP5"||g.name==="UZI"?50:20):mag===7?150:g.mag+[0,10,-2,0,3,3,4,0,10,0][mag];
   v.load=Math.round(g.load*[1,1.14,.77,1.32,1.16,1.18,1.12,1.28,1.12,.82][mag]*100)/100;
+  if(g.name==="毛瑟 · M96"&&(mag===1||mag===6)){
+    v.mag=mag===1?28:48
+    v.load=mag===1?1.5:1.76
+  }
+  if(mag===9){
+    v.mag=g.mag*2
+    v.load=g.load
+    v.index36=.48
+  }
   v.hip*= (laser===2?.76:laser===3?.88:1)*(stock===6?.9:1)*(grip===3?.82:grip===5?.88:1);
   if(a===2)v.damage*=.94;
   if(a===3){v.damage=97;v.pellets=1;v.hip*=.6;v.ads=.003}
@@ -2446,7 +2478,7 @@ function armSockets19(id){return Number.isInteger(id)&&socket20[id]||socket20[12
   gun("战术匕首", 5, 150, 1.8, 1, 0, 0, 0, 0, 1, "#85877e", "近战 · 无需补充"),
   gun("1911", 4, 41, 4, 9, 1.15, 0.028, 6e-3, 0.023, 1.35, "#7f8377", "经典 · 均衡"),
   gun("沙漠之鹰", 4, 69, 2.12, 7, 1.72, 0.039, 4e-3, 0.046, 1.55, "#ad8c56", "高冲击 · 单发"),
-  gun("毛瑟 · M96", 4, 24, 8.2, 13, 1.32, 0.028, 8e-3, 0.015, 1.2, "#985d36", "紧凑 · 极速"),
+  gun("毛瑟 · M96", 4, 22, 9.4, 18, 1.32, 0.028, 8e-3, 0.015, 1.2, "#985d36", "紧凑 · 极速"),
   gun("战术拳套", 5, 150, 2.25, 1, 0, 0, 0, 0, 1, "#836745", "近战 · 迅捷"),
   gun("武士刀", 5, 150, 1.4, 1, 0, 0, 0, 0, 1, "#b2ac9e", "近战 · 斩击"),
   gun("VX-4", 0, 23, 11.4, 35, 1.52, 0.03, 45e-4, 0.011, 1.52, "#4e7386", "轻型 · 连发"),
@@ -3375,7 +3407,24 @@ function advanceTube34(p,g,dt,events){
     if(p.bot)p.rest=.32
   }
 }
+function startIndex36(p,gun){
+  if(gun.index36&&p.ammo[p.w]===gun.mag/2){
+    p.flip36=p.w+1
+    p.reload=gun.index36
+    p.burst=0
+  }
+}
+function feedIndex36(p,gun,dt){
+  if(!gun.index36||p.flip36!==p.w+1)return false
+  if(p.chg>0)return true
+  if(p.reload<=0)p.reload=gun.index36
+  p.reload=Math.max(0,p.reload-dt)
+  if(!p.reload)p.flip36=0
+  p.burst=0
+  return true
+}
 function rounds20(p,spawn){
+ if(spawn||p.flip36&&(p.flip36!==p.main+1||p.mainMods?.[4]!==9))p.flip36=0;
  for(const id of [p.main,p.side]){
    const v=tune20(guns[id],gunMods20(p,id));
    const limit=v.mag;
@@ -4392,6 +4441,7 @@ var Game = class {
     if (!navs.has(map)) navs.set(map, new Nav(this.boxes, map));
     this.nav = navs.get(map);
     this.points = mode === 2 ? objectives(map) : sites(map);
+    if(mode===2)advanceHill36(this);
     this.remain = [360, 85, 300][mode];seRidgeReset(this);
     if (fill) for (let n = 0; n < 6; n++) this.add(n, names[n], true, [1, 3, 6, 4, 0, 2][n]);
   }
@@ -4545,7 +4595,7 @@ var Game = class {
     var _a;
     if(!armFits19(armSockets19(p.w)[5],p.mods?.[5]))p.mods=armMods19(p.w,p.mods);
     const g = tune20(guns[p.w],p.mods), i = p.io;
-    if (p.reload > 0 || p.cool > 0 || p.chg > 0 || !p.ammo[p.w]) return;
+    if (p.reload > 0 || p.cool > 0 || p.chg > 0 || !p.ammo[p.w] || p.flip36===p.w+1) return;
     if (g.type === 5) {
       p.cool = 1 / g.rate;
       p.guard = 0;
@@ -4557,6 +4607,7 @@ var Game = class {
     p.cool = Math.max(-0.014, p.cool) + 1 / g.rate;
     p.guard = 0;
     if (g.burst && --p.burst <= 0) p.cool += 0.21;
+    startIndex36(p,g);
     const spread=spread28(g,p,i.aim);
     p.heat = Math.min(1, p.heat + 0.17);
     let hits = /* @__PURE__ */ new Map(), ends = [];
@@ -4946,7 +4997,7 @@ var Game = class {
     } else {
       if (this.mode === 2) {
         if ((this.zoneTime -= dt) <= 0) {
-          this.zone = nextZone(this.zone);
+          advanceHill36(this);
           this.zoneTime = 45;
           this.capture = 0;
         }
@@ -5054,7 +5105,8 @@ var Game = class {
       i.item = false;i.castYaw=i.castPitch=undefined;
       const g = tune20(guns[p.w],p.mods);
       if(p.w===8&&p.reload>0&&p.ammo[8]>0&&(i.shoot||p.tapFire)){p.reload=0;i.re=false}
-      if(p.w===8&&(p.reload>0||((i.re||!p.ammo[8])&&p.ammo[8]<g.mag&&p.chg<=0)))advanceTube34(p,g,dt,this.events);
+      if(feedIndex36(p,g,dt)){}
+      else if(p.w===8&&(p.reload>0||((i.re||!p.ammo[8])&&p.ammo[8]<g.mag&&p.chg<=0)))advanceTube34(p,g,dt,this.events);
       else if (p.reload > 0) {
         if ((p.reload -= dt) <= 0) {
           if (p.bot) p.rest = 0.32;
@@ -5091,7 +5143,7 @@ var Game = class {
       attack: this.attack,
       plant: this.plant,
       fuse: round(this.fuse),
-      zone: this.zone,
+      zone: this.zone, nextZone36:this.nextZone36,
       hold: this.hold,
       zoneTime: round(this.zoneTime),
       winner: this.winner,
@@ -5151,7 +5203,7 @@ var Game = class {
           p.crouchHeld,
           p.sprinting,
           p.ladderReady,
-          p.mods, p.slideQueue||0,p.slideCarry||0,p.bladeSkin||0,stowed20(p),p.ammo[p.w===p.main?p.side:p.main]
+          p.mods, p.slideQueue||0,p.slideCarry||0,p.bladeSkin||0,stowed20(p),p.ammo[p.w===p.main?p.side:p.main],...(p.flip36?[p.flip36]:[])
         ].map((v) => typeof v === "number" ? round(v) : v)
       )
     };
@@ -5217,7 +5269,7 @@ var Game = class {
         p.ladderReady = true,
         p.mods = safeMods(null),p.slideQueue=0,p.slideCarry=0,p.bladeSkin=0
       ] = a;
-      restoreMods20(p,a[56]);if(a[57]!=null)p.ammo[p.w===p.main?p.side:p.main]=a[57];
+      restoreMods20(p,a[56]);p.flip36=a[58]||0;if(a[57]!=null)p.ammo[p.w===p.main?p.side:p.main]=a[57];
       p.paint=finishGun28(p.main,p.paint);
       p.bladeSkin=seActorSkin15(p.bladeSkin,p.bot);
       p.ammo[p.w] = mag;
