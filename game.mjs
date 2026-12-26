@@ -3334,12 +3334,25 @@ function reboundCue27(g,a,step){
  }
 }
 
-function plume34(x,y,z,age){
- const a=Math.sin(4.9*x+1.2*z+.29*age)*Math.cos(3.8*z-2.7*y-.19*age)
- const b=Math.cos(6.3*y+3.1*x-.34*age)*Math.sin(6.1*z-1.6*x+.16*age)
- const c=Math.sin(8.6*x+1.1*z-.31*age)*Math.sin(8.1*y+6.8*z-.3*age)
- return Math.sqrt(x*x+y*y+z*z)+.143*a+.109*b+.071*c
+
+function plume34(x,y,z,age,cs,sn){
+   const u=cs*x+sn*z,v=cs*z-sn*x;
+   x=u-.123*(y+.46)+.072*Math.sin(5.2*v+2.7*y+age*.31);
+   z=v+.061*Math.sin(5.7*u+4.51*y-.23*age);
+   y+=.091*Math.sin(7.4*u-2.1*v+.51*age)*Math.cos(6.7*v+age*.32);
+   let a,b,c,m=5;
+   a=x-(-0.06500);b=y-(-0.36000);c=z-(0.05000);m=Math.min(m,a*a*1.11506+b*b*4.34028+c*c*1.36794);
+   a=x-(0.02200);b=y-(-0.13000);c=z-(-0.03600);m=Math.min(m,a*a*1.89204+b*b*2.51953+c*c*1.83606);
+   a=x-(-0.46000);b=y-(0.12400);c=z-(0.18600);m=Math.min(m,a*a*7.30460+b*b*3.04573+c*c*6.92521);
+   a=x-(0.07300);b=y-(0.26800);c=z-(0.04100);m=Math.min(m,a*a*10.67965+b*b*2.22767+c*c*4.37667);
+   a=x-(0.47900);b=y-(0.03900);c=z-(-0.07400);m=Math.min(m,a*a*8.40160+b*b*3.23482+c*c*8.40160);
+   a=x-(-0.26800);b=y-(-0.00800);c=z-(-0.49000);m=Math.min(m,a*a*9.52599+b*b*3.35440+c*c*7.71605);
+   a=x-(0.31900);b=y-(0.18200);c=z-(0.46500);m=Math.min(m,a*a*7.93493+b*b*3.30579+c*c*9.29506);
+   a=x-(0.69700);b=y-(-0.22700);c=z-(-0.38900);m=Math.min(m,a*a*14.23994+b*b*5.86273+c*c*15.74704);
+   a=x-(-0.69200);b=y-(-0.25000);c=z-(-0.33400);m=Math.min(m,a*a*9.76563+b*b*8.65052+c*c*10.67965);
+   return m
 }
+function height38(r){return .338+.227*Math.min(1,Math.max(0,(12-r)/7.5))}
 function cloudRadius25(f){
   const age=(f.kind==="vapor27"?(f.r>3?11:5):f.r>4?38.5:7)-f.life;
   const u=Math.min(1,Math.max(0,age/(f.kind==="vapor27"?.45:.95)));
@@ -3351,31 +3364,37 @@ function cloudFade25(f){
 }
 function inSmoke(a,p,q,world){
   if((a.kind!=='smoke'&&a.kind!=='vapor27')||!(a.life>0))return false;
-  const r=cloudRadius25(a),fade=cloudFade25(a);
-  const x=p.x-a.x,z=p.z-a.z;
-  const lift=1/.59;
-  const y=(p.y+(p.c?1:1.58)-a.y-.285*r)*lift;
-  const dx=q.x-p.x,dz=q.z-p.z,dy=(q.y-p.y+((q.c?1:1.58)-(p.c?1:1.58)))*lift;
+  const dx=q.x-p.x,dz=q.z-p.z,dy=q.y-p.y+((q.c?1:1.58)-(p.c?1:1.58));
   const d=dx*dx+dy*dy+dz*dz;
-  if(dx*dx+dz*dz+(dy/lift)**2<1.35**2)return false;
-  const r2=(r*1.16)**2*fade;
-  const u=-(x*dx+y*dy+z*dz)/(d+1e-10);
-  const t=Math.max(0,Math.min(1,u));
-  const h=x+t*dx,v=y+t*dy,k=z+t*dz;
-  const margin=r2-h*h-v*v-k*k;
+  if(d<1.65*1.65)return false;
+  const r=cloudRadius25(a),h=height38(r);
+  const x=p.x-a.x,z=p.z-a.z,y=p.y+(p.c?1:1.58)-a.y-.46*r*h;
+  const cy=y/h,dc=dy/h;
+  const e=dx*dx+dc*dc+dz*dz;
+  const t=-(x*dx+cy*dc+z*dz)/e;
+  const margin=(r*1.28)**2-((x+t*dx)**2+(cy+t*dc)**2+(z+t*dz)**2);
   if(margin<=0)return false;
-  function reachable(at){
-    const vx=x+dx*at,vy=(y+dy*at)/lift+.285*r-.24,vz=z+dz*at;
-    if(vy<-.30||vx*vx+vz*vz+(y+dy*at)**2>r2)return false;
-    if(plume34(vx/r,(y+dy*at)/r,vz/r,-a.life)>.84)return false;
-    const m=Math.hypot(vx,vy,vz);
-    return m<.02||world.stop(a.x,a.y+.24,a.z,vx/m,vy/m,vz/m,m)>=m-.012;
+  const half=Math.sqrt(margin/e),start=Math.max(0,t-half),end=Math.min(1,t+half);
+  if(start>=end)return false;
+  const distance=Math.sqrt(d)*(end-start),fade=cloudFade25(a);
+  if(distance*fade<1.91)return false;
+  const n=Math.min(8,Math.max(2,Math.ceil(distance/(r*.335))));
+  const stride=(end-start)/n,scale=distance/n*fade;
+  const phase=.329*a.x+.447*a.z,cs=Math.cos(phase),sn=Math.sin(phase);
+  let traversed=0;
+  for(let k=0;k<n;k++){
+    const u=start+(k+.5)*stride;
+    const vx=x+dx*u,vz=z+dz*u,vy=y+dy*u,above=vy+.46*r*h;
+    if(above<-.02)continue;
+    const m=plume34(vx/r,vy/(r*h),vz/r,-a.life,cs,sn);
+    const f=Math.min(1,(1.08-m)/.73);
+    if(f<=0)continue;
+    const ey=above-.24,len=Math.sqrt(vx*vx+ey*ey+vz*vz);
+    if(len>.02&&world.stop(a.x,a.y+.24,a.z,vx/len,ey/len,vz/len,len)<len-.015)continue;
+    traversed+=f*f*(3-2*f)*scale;
+    if(traversed>=1.91)return true
   }
-  if(reachable(t))return true;
-  if(d<.001)return false;
-  // A central post may split the unobstructed part of the plume.
-  const step=.61*Math.sqrt(margin/d);
-  return (t>0&&reachable(Math.max(0,t-step)))||(t<1&&reachable(Math.min(1,t+step)));
+  return false
 }
 
 
@@ -3583,7 +3602,7 @@ function rounds20(p,spawn){
    (p.limit20||(p.limit20=[]))[id]=limit;
  }
 }
-function finishGun28(id,n){return id===0&&n===1||id===3&&n===2||id===5&&n===3||id===23&&n===4?n:0}
+function finishGun28(id,n){return id===0&&n===1||id===3&&n===2||id===5&&n===3||id===23&&n===4||id===30&&n===5?n:0}
 function exchangePack(actor,pack) {
   if(actor.anchor&&actor.hp)return;
   const left=actor.bag.map((v,i)=>v<0?-1:pack.bag[i]);
@@ -5578,6 +5597,57 @@ function heldInput21(p){
   return t&&t.actor.hp&&t.actor.resp===t.life?t.held:0;
 }
 class Hub {
+  park38(p){
+    const r=this.rooms.get(p.room),g=r?.game
+    if(!g||g.winner>=0||p.held38||(!p.user&&!p.signed38))return
+    const index=r.members.indexOf(p)
+    if(index<0)return
+    const seat={held38:true,room:r.code,slot:p.slot,user:p.user,p:p.p,bridge21:p.bridge21,
+      active:0,seq:0,rtt:0,stamp:0,ws:{bufferedAmount:1e6,send(){}},emit21(){}}
+    this.kit38(p,seat)
+    r.members[index]=seat
+    p.room='';p.want=false;p.timeline21=null
+    if(!g.remote21){
+      const a=g.list.find(q=>q.id===seat.slot)
+      // A held seat has normal damage, timer and respawn rules. Release all
+      // buttons now, not after the 550 ms silent-controller timeout.
+      if(a){
+        Object.assign(a.io,blank(),{yaw:a.yaw,pitch:a.pitch})
+        a.tapFire=a.tapAim=a.tapDuck=a.tapUse=false
+      }
+    }
+    return seat
+  }
+  kit38(from,to){
+    for(const k of ['name','slot','role','w','side','bag','mods','sideMods','packs','paint','look30','grade29','skin21','signed38'])to[k]=from[k]
+  }
+  adopt38(r,seat,p){
+    const i=r.members.indexOf(seat)
+    if(i<0||!seat.held38||p.room||!r.game||r.game.winner>=0)return false
+    this.kit38(seat,p)
+    Object.assign(p,{room:r.code,want:true,active:Date.now(),seq:0,timeline21:null,rtt:0,stamp:0})
+    r.members[i]=p
+    r.motion=true
+    if(!r.game.remote21){
+      const r2=r,g=r.game
+      push(p, { op: "start",resumed38:true,code38:r2.code, ...(!r2.open&&!r2.ranked&&r2.match?{private34:{code:r2.code,match:r2.match,host:r2.members[0]===p}}:{}), map: r2.map, mode: r2.mode, difficulty:g.difficulty, slot: p.slot, looks30:Object.fromEntries(r2.members.map(player=>[player.slot,(function validLook30(v){return Number.isInteger(v)&&v>=0&&v<156?v:0})(player.look30)])), s: g.state(), ranked: r2.ranked });
+    }
+    return true
+  }
+  seatControl38(m,p){
+    const r=this.rooms.get(m.code)
+    if(!r?.game||!m.match||r.match!==m.match)return
+    const seat=r.members.find(q=>q.slot===m.slot)
+    if(!seat)return
+    if(m.task==='hold'){
+      if(!seat.held38&&seat.id===m.id&&this.park38(seat))return r
+    }else if(m.task==='free'){
+      if(seat.held38)this.leave(seat)
+    }else if(m.task==='take'&&seat.held38&&p){
+      this.adopt38(r,seat,p)
+    }
+  }
+
   constructor(finish,disconnect) {
     this.rooms=new Map();this.clients=new Set();this.lastTime=Date.now();this.acc=0;
     this.finish21=finish;this.disconnect21=disconnect
@@ -5612,6 +5682,7 @@ class Hub {
           r2.motion=false;
           let s = g.state(), events = g.events.splice(0);
           for (const p of r2.members) {
+            if(p.held38)continue;
             if (r2.tick % 90 === 1) {
               p.stamp = now;
               push(p, { op: "probe", at: now });
@@ -5670,7 +5741,7 @@ class Hub {
       p.seq=0; p.timeline21=null; p.active = Date.now();
     }
     for (const p of r2.members)
-      push(p, { op: "start", ...(!r2.open&&!r2.ranked&&r2.match?{private34:{code:r2.code,match:r2.match,host:r2.members[0]===p}}:{}), map: r2.map, mode: r2.mode, difficulty:g.difficulty, slot: p.slot, looks30:Object.fromEntries(r2.members.map(player=>[player.slot,(function validLook30(v){return Number.isInteger(v)&&v>=0&&v<76?v:0})(player.look30)])), s: g.state(), ranked: r2.ranked });
+      push(p, { op: "start", ...(!r2.open&&!r2.ranked&&r2.match?{private34:{code:r2.code,match:r2.match,host:r2.members[0]===p}}:{}), map: r2.map, mode: r2.mode, difficulty:g.difficulty, slot: p.slot, looks30:Object.fromEntries(r2.members.map(player=>[player.slot,(function validLook30(v){return Number.isInteger(v)&&v>=0&&v<156?v:0})(player.look30)])), s: g.state(), ranked: r2.ranked });
   }
   async hear(p, raw) {
     var _a, _b, _c, _d, _e, _f;

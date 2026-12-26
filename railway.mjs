@@ -181,11 +181,16 @@ function depart(p,kind){
   const r=hub.rooms.get(p.room);
   p.want=false;p.equip26=null;
   if(channel&&!channel.dead)channel.write({kind,id:p.id,score:stats(r)});
-  hub.leave(p)
+  if(kind!=='close'||!hub.park38(p))hub.leave(p)
 }
 function control(m){
   const p=online.get(m.id);
-  if(m.kind==='halt34'){
+  if(m.kind==='seat38'){
+      const held=hub.seatControl38(m,p)
+      if(held)channel.write({kind:"parkStats38",code:held.code,score:stats(held)})
+      return
+    }
+    if(m.kind==='halt34'){
       const r=hub.rooms.get(m.code)
       if(!r||r.open||r.ranked||!m.match||r.match!==m.match)return
       for(const peer of r.members){
@@ -198,7 +203,7 @@ function control(m){
     if(!p)return;
     if(m.msg.op==='room'&&!p.want)return;
     emit(p,m.msg)
-  }else if(m.kind==='drop')p?.ws.close(1013,"capacity");
+  }else if(m.kind==='drop')p?.ws.close(m.replaced38?4001:1013,m.replaced38?'replaced':'capacity');
   else if(m.kind==='skin'){
     const room=hub.rooms.get(p?.room);
     if(room?.match===m.match){
@@ -223,7 +228,7 @@ function control(m){
       r.members.push(peer)
     }
     hub.rooms.set(r.code,r);hub.start(r);
-    for(const peer of gone)hub.leave(peer)
+    for(const peer of gone)if(!hub.park38(peer))hub.leave(peer)
   }
 }
 function reset(reason){
@@ -241,7 +246,7 @@ function reset(reason){
   console.warn('Account link unavailable. Check Worker version and shared key.')
 }
 function connect(){
-  if(!configured||connecting||!online.size||Date.now()<again)return;
+  if(!configured||connecting||(!online.size&&!hub.rooms.size)||Date.now()<again)return;
   if(!channel){
     channel=new Link21(control);instance=randomBytes(24).toString('hex');ever=false;attempt=0;
     channel.fail=()=>reset('账号服务积压，请稍后重新登录')
@@ -275,19 +280,19 @@ function connect(){
 }
 function service(){
   const t=Date.now();
-  if(channel&&!online.size&&!channel.q.size&&t-quietAt>18000){
+  if(channel&&!online.size&&!hub.rooms.size&&!channel.q.size&&t-quietAt>18000){
     const old=connecting;connecting=null;channel.dead=true;channel=null;ever=false;
     old?.close(1000,'idle');accounts='standby';again=0
   }
   if(channel&&t-channel.last>30000)return reset('账号服务断开，请稍后重新登录');
   if(channel?.socket&&t-channel.last>13000)channel.socket.terminate();
-  if(!connecting&&online.size&&configured&&t-lastFail>=1800)connect();
+  if(!connecting&&(online.size||hub.rooms.size)&&configured&&t-lastFail>=1800)connect();
 }
 setInterval(service,500).unref();
 setInterval(()=>{channel?.send('[-1,0]')},4500).unref();
 setInterval(()=>{if(hub.rooms.size)hub.advance();else hub.lastTime=Date.now()},1000/30).unref();
 setInterval(()=>{for(const p of online.values())if(Date.now()-p.last>45000)p.ws.terminate()},5000).unref();
-const allowed=new Set(['auth','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start','stop34']);
+const allowed=new Set(['auth','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start','stop34','return38']);
 function packet(p,raw,bin){
   if(bin||p.detached||!online.has(p.id))return;
   const t=Date.now();
@@ -322,7 +327,7 @@ function direct29(req,socket,head){
     const id=++counter;
     const p={ws,id,room:'',last:Date.now(),epoch:Date.now(),actions:0,count:0,bulk:0,floodAt:Date.now(),seq:0,emit21:m=>emit(p,m)};
     online.set(id,p);hub.clients.add(p);
-    emit(p,{op:'hello',version:21,release:29,arsenal34:33,ammo35:2,looks36:1,rocks37:1,route:'railway',region});
+    emit(p,{op:'hello',version:21,release:29,arsenal34:33,ammo35:2,looks36:1,rocks37:1,revision38:1,route:'railway',region});
     if(configured){
       if(!channel){again=0;connect()}
       const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']?.split(',').at(-1)||socket.remoteAddress).trim();
