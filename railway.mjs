@@ -172,7 +172,7 @@ function emit(p,msg){
 }
 function stats(r){
   if(!r?.game)return;
-  return {match:r.match,time:r.game.time,stats:r.game.list.filter(a=>!a.bot).map(a=>({slot:a.id,k:a.k,d:a.d}))}
+  return {match:r.match,time:r.game.time,stats:r.game.list.filter(a=>!a.bot).map(a=>({slot:a.id,k:a.k,d:a.d,active39:a.active39||0}))}
 }
 const hub=new Hub((r,g)=>{
   channel.write({kind:'result',code:r.code,...stats(r),winner:g.winner,reason:g.reason})
@@ -327,7 +327,7 @@ function direct29(req,socket,head){
     const id=++counter;
     const p={ws,id,room:'',last:Date.now(),epoch:Date.now(),actions:0,count:0,bulk:0,floodAt:Date.now(),seq:0,emit21:m=>emit(p,m)};
     online.set(id,p);hub.clients.add(p);
-    emit(p,{op:'hello',version:21,release:29,arsenal34:33,ammo35:2,looks36:1,rocks37:1,revision38:1,route:'railway',region});
+    emit(p,{op:'hello',version:21,release:29,arsenal34:33,ammo35:2,looks36:1,rocks37:1,revision38:1,revision39:1,route:'railway',region});
     if(configured){
       if(!channel){again=0;connect()}
       const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']?.split(',').at(-1)||socket.remoteAddress).trim();

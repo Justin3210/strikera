@@ -94,20 +94,32 @@ var precision = (n) => Math.round(n * 1e3) / 1e3;
 // Ground floor + a continuous raised span. Coordinates in metres, Y is up.
 function gallery34(part,boxes){
   for(const side of [-1,1]){
-    const edge=side<0?-6.5:19.5
-    const axis=edge+side*1.23
+    const edge=side<0?-6.5:19.5,axis=edge+side*1.23
     part('bridge','gallery34',axis,0,2.46,60,.58,5.22)
     part('wall','vitrine34',edge+side*2.43,0,.66,60,5.22,5.8)
-    part('rail','balcony34',edge,0,.16,60,1.16,5.8)
     for(let k=-2;k<=2;k+=2)part('wall','flora34',edge+side*.294,k*12,.568,4.98,.65,5.8)
+    for(const s of [-1,0,1]){
+      part('rail','main39',side*3.41,s*25,.18,s?12:30,1.08,3.2)
+      part('rail','balcony34',edge,s*24.5,.16,s?11:30,1.16,5.8)
+    }
     for(const sign of [-1,1]){
-      for(let j=0;j<20;j++){
-        const y=(j+1)*.29,z=sign*(42.87-.66*j),h=Math.min(.47,y)
-        part('step','galleryStep34',axis,z,2.34,.66,h,y-h)
-        boxes[boxes.length-1].f=sign>0?4:3
-        // One guard segment per two treads, leaving space under the stairs.
-        if(!(j%2))for(const dir of [-1,1])
-          part('rail','galleryHand34',axis+dir*1.10,z-sign*.33,.11,1.32,1.38,y-.06)
+      const z=sign*17
+      part('rail','end39',axis,sign*29.92,2.46,.16,1.16,5.8)
+      const landing=(a,b,y)=>{
+        const x=(a+b)*.5,w=b-a
+        part('bridge','link39',x,z,w,4,.4,y-.4)
+        for(const u of [-1,1])part('rail','guard39',x,z+u*1.92,w,.16,1.12,y)
+      }
+      // Start the short west stair on the outer shoulder of the main
+      // bridge. Its first 1.5 m shares the deck, leaving 5.5 m clear.
+      if(side>0){landing(3.5,4,3.2);landing(10.5,19.5,5.8)}
+      const n=side<0?9:10,start=side<0?-2:4,step=side<0?.5:.65
+      for(let j=0;j<n;j++){
+        const x=start+side*(j+.5)*step,top=3.2+(j+1)*2.6/n
+        const h=side<0&&j<3?Math.min(top-3.2,.46):.46
+        part('step','rise39',x,z,step,4,h,top-h)
+        boxes[boxes.length-1].f=side>0?1:2
+        for(const u of [-1,1])part('rail','stairGlass39',x,z+u*1.92,step,.16,1.12,top)
       }
     }
   }
@@ -126,7 +138,7 @@ function seMallPlan() {
   }
   part("bridge","span",0,0,7,62,.4,2.8);
   for (const side of [-1,1]) {
-    part("rail","rail",side*3.41,0,.18,62,1.08,3.2);
+    // Rails above the shopping floor follow the openings in gallery34.
     for (let j=0;j<10;j++) {
       const z=side*(38.6-j*.8), h=(j+1)*.32;
       part("step","stair",0,z,7,.8,h);
@@ -2472,7 +2484,8 @@ var objectives = (m) => m===8 ? seHubPoints(true) : m === 9 ? seRidgeObjectives(
 ];
 function nextHill36(game,random=Math.random){
   if(!game.hills36?.length){
-    const last=game.nextZone36
+    const first39=!game.began39,prior39=nextHill36.openers39??=new Map()
+    const last=first39?prior39.get(game.map):game.nextZone36
     const ids=game.points.map((_,i)=>i).filter(i=>{
       const p=game.points[i]
       return Number.isFinite(p?.x)&&Number.isFinite(p?.z)
@@ -2486,6 +2499,7 @@ function nextHill36(game,random=Math.random){
       const j=1+Math.floor(random()*(ids.length-1))
       ;[ids[j],ids[0]]=[ids[0],ids[j]]
     }
+    if(first39){game.began39=true;prior39.set(game.map,ids[0])}
     game.hills36=ids
   }
   return game.hills36.shift()
@@ -2500,7 +2514,7 @@ function gun(name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, d
   return { name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, desc, pellets, burst };
 }
 
-  const socket20=[[31,15,39,47,519,16785409],[31,11,39,39,7,1],[31,23,7,15,519,32801],[15,31,23,47,519,524545],[15,15,1,1,257,1],[31,9,13,1,37,1057],[31,11,15,39,37,1],[31,1,13,1,37,97],[7,7,39,1,17,16912393],[7,15,39,47,13,131217],[7,23,1,65,69,524545],[3,7,1,65,65,37748737],[1,1,1,1,1,1],[3,7,1,65,69,524545],[7,11,1,65,69,8404993],[1,5,65,1,67,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[31,31,23,47,519,1],[7,15,19,1,519,1],[31,9,13,1,37,1],[15,15,23,15,527,1048581],[7,1,19,1,15,1],[31,7,39,39,519,2097155],[7,23,19,1,519,1050625],[31,11,1,47,15,33],[1,1,1,1,1,1],[31,11,47,39,37,1],[1,1,1,1,1,1],[31,9,1,19,129,66049],[31,15,1,47,7,278529],[31,9,1,19,129,66049],[15,15,1,47,1,524291]];
+  const socket20=[[2047,15,39,47,519,16785409],[2047,11,39,39,7,1],[2047,23,7,15,519,32801],[2031,31,23,47,519,524545],[2031,15,1,1,257,1],[2047,9,13,1,37,1057],[2047,11,15,39,37,1],[2047,1,13,1,37,97],[487,7,39,1,17,16912393],[487,15,39,47,13,131217],[487,23,1,65,69,524545],[99,7,1,65,65,37748737],[1,1,1,1,1,1],[99,7,1,65,69,524545],[487,11,1,65,69,8404993],[1,5,65,1,67,4194309],[1,1,1,1,1,1],[1,1,1,1,1,1],[2047,31,23,47,519,1],[487,15,19,1,519,1],[2047,9,13,1,37,1],[2031,15,23,15,527,1048581],[487,1,19,1,15,1],[2047,7,39,39,519,2097155],[487,23,19,1,519,1050625],[2047,11,1,47,15,33],[1,1,1,1,1,1],[2047,11,47,39,37,1],[1,1,1,1,1,1],[2047,9,1,19,129,66049],[2047,15,1,47,7,278529],[2047,9,1,19,129,66049],[2031,15,1,47,1,524291]];
   
 // A single table for the workshop, HUD and both game simulations.
 // Cache immutable variants and leave the factory weapons untouched.
@@ -2544,7 +2558,8 @@ function tune20(g,m) {
   if(a===10)v.ads*=.45;
   if(a===11){v.hip*=.75;v.ads*=1.30}
   if(a===12){v.pellets-=2;v.damage*=1.25;v.hip*=.78;v.ads*=.78}
-  if(a===13||a===14)v.damage*=.88;
+  if(a===13)v.damage*=.88;
+  if(a===14)v.damage*=.95;
   if(a===15){v.pellets=2;v.damage*=.55;v.hip*=1.45;v.ads*=1.45}
   if(a===16)v.load=Math.round(v.load*115)/100;
   if(a===17){v.damage=g.pellets===9?10:12}
@@ -2560,6 +2575,17 @@ function tune20(g,m) {
 }
 // Apply range, cover and AI difficulty after the hit location. AK heavy
 // rounds improve body hits without crossing the two-headshot threshold.
+function hitLimb39(target,x,y,z){
+  const h=y-target.y, crouch=!!target.c
+  if(h<(crouch?.36:.68))return true
+  if(h<(crouch?.50:.83))return false
+  const yaw=target.yaw||0
+  return Math.abs((x-target.x)*Math.cos(yaw)-(z-target.z)*Math.sin(yaw))>.235
+}
+function hitValue39(id,ammo,g,head,bot,limb,range){
+  if(id===30&&ammo===18&&!bot)return head?50:limb?18:31
+  return hitPower25(id,g,head,bot)*range
+}
 function hitPower25(id,gun,head,bot){
   if(head&&id===30&&!bot)return gun.damage*1.55;
   if(!head)return gun.damage;
@@ -2643,7 +2669,7 @@ var secondary = (w) => {
   var _a;
   return Number.isInteger(w) && ((_a = guns[w]) == null ? void 0 : _a.type) >= 4;
 };
-var modList = [["原装","RDS-1 红点","HWS-2 全息","M3 短镜","LR-5 长镜"],["不安装","L1 战术激光","L2 可见激光","L3 组合激光","L4 微型激光"],["原装","CQ 伸缩托","UR 特种枪托","S1 骨架托","R4 折叠托","PR 可调枪托","M96 木匣托"],["原装","V1 垂直握把","AG 斜握把","HS 止手器","BR 两脚架","G5 指槽握把","P6 防滑握片"],["原装","加长弹匣","短弹匣","SA-20 弹鼓","加长弹仓","加长盒匣","扩容底座","弹链箱","顶置长匣","双联弹匣"],["普通弹","高速弹","低压弹","独头弹","毒气弹","爆炸弹","精密弹","鸟弹","空尖弹","重弹头弹","竞赛级弹","短程平尖弹","鹿弹","轻质芯弹","钨芯穿甲弹","双联弹","重型弹链","龙息弹","双头弹","平头弹","亚音速弹","高密度芯弹","速射弹","小型爆炸弹","瓦斯弹","微霰弹（鼠弹）"]];
+var modList = [["原装","RDS-1 红点","HWS-2 全息","M3 短镜","LR-5 长镜","半框红点","经典红点","菱窗绿点","广角全息","微筒瞄具","短焦棱镜"],["不安装","L1 战术激光","L2 可见激光","L3 组合激光","L4 微型激光"],["原装","CQ 伸缩托","UR 特种枪托","S1 骨架托","R4 折叠托","PR 可调枪托","M96 木匣托"],["原装","V1 垂直握把","AG 斜握把","HS 止手器","BR 两脚架","G5 指槽握把","P6 防滑握片"],["原装","加长弹匣","短弹匣","SA-20 弹鼓","加长弹仓","加长盒匣","扩容底座","弹链箱","顶置长匣","双联弹匣"],["普通弹","高速弹","低压弹","独头弹","毒气弹","爆炸弹","精密弹","鸟弹","空尖弹","重弹头弹","竞赛级弹","短程平尖弹","鹿弹","轻质芯弹","钨芯穿甲弹","双联弹","重型弹链","龙息弹","双头弹","平头弹","亚音速弹","高密度芯弹","速射弹","小型爆炸弹","瓦斯弹","微霰弹（鼠弹）"]];
 var safeMods = (m) => modList.map((row, j) => Array.isArray(m) && Number.isInteger(m[j]) && row[m[j]] ? m[j] : 0);
 var paints = [
   ["原厂", 0, ""],
@@ -2655,17 +2681,41 @@ var paints = [
 function cleanProfile() {
   return { nick: "", xp: 0, coins: 0, k: 0, d: 0, wins: 0, games: 0, rp: [0, 0, 0], owned: [0], paint: 0 };
 }
-function reward(p, m, k, d, win, ranked) {
+function normalizeRank39(profile){
+  const values=profile.rp
+  if(!Array.isArray(values)||values.length!==3||!values.every(v=>Number.isSafeInteger(v)&&v>=0))
+    profile.rp=[0,1,2].map(i=>Number.isSafeInteger(values?.[i])&&values[i]>=0?values[i]:0)
+  return profile.rp
+}
+function settleRank39(profile,room,g,a,win){
+  const mode=g.mode,points=normalizeRank39(profile),before=points[mode]
+  const ranked=!!room.ranked,short=g.time<20
+  const threshold=Math.ceil(Math.min(12,g.time*.1)*30)
+  // A still-live pre-update bridge can finish a match without the extra
+  // counter. Only credit a player who actually recorded an elimination.
+  const active=a.legacy39?a.k>0:(a.active39||0)>=threshold
+  let delta=0,reason=''
+  if(!room.open||!room.hadBoth||room.map===5||a.bot)reason='本场不计段位'
+  else if(short)reason='对局不足 20 秒'
+  else if(ranked&&win<0)delta=-14+Math.min(8,a.k)
+  else if(!active)reason='本场有效参与不足'
+  else if(ranked)delta=win>0?25+Math.min(12,a.k):4+Math.min(4,a.k)
+  else if(g.reason==='另一方已离开'||!room.members.some(q=>q.slot%2!==a.t&&!q.held38))
+    reason='对手未完成比赛'
+  else delta=win>0?8:win===0?5:3
+  const after=points[mode]=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,before+delta))
+  return {before,after,mode,ranked,eligible:!reason,reason}
+}
+function reward(p, m, k, d, win, room, g, a) {
   const xp = 50 + 12 * k + 50 * Math.max(0, win), coins = 15 + 3 * k + 20 * Math.max(0, win);
-  const delta = ranked && win !== 0 ? Math.max(-p.rp[m], win > 0 ? 25 + Math.min(12, k) : -14 + Math.min(k, 8)) : 0;
+  const rank39 = settleRank39(p,room,g,a,win);
   p.k += k;
   p.d += d;
   p.games++;
   if (win > 0) p.wins++;
   p.xp += xp;
   p.coins += coins;
-  p.rp[m] += delta;
-  return { xp, coins, delta };
+  return { xp, coins, delta:rank39.after-rank39.before, rank39 };
 }
 function paint(p, n) {
   if (!paints[n]) return false;
@@ -4203,11 +4253,8 @@ function seTrace23(raw,x,y,z,vx,vy,vz,limit,layers){
       }
       near=Math.max(0,near);
       if(!canPass){limit=near;continue}
-      const solid=q.k==="edge"||q.m==="bedrock"||q.m==="carShade"||q.m==="clear"||q.m==="endcap"||q.m==="trackEnd"||q.m==="end"||q.hard23;
-      const slab=q.k==="roof"||q.k==="bridge"||q.k==="step"||q.k==="floor";
-      const light=(q.k==="column"?Math.min(q.w,q.d)<=.86:
-        (q.k==="wall"||q.k==="rail"||q.k==="joint")&&Math.min(q.w,q.d)<=.62);
-      const budget=solid?0:light?1.18:(!slab||corner)?.62:0;
+      const blocked39=q.hard23||q.k==="edge"||q.m==="bedrock"||q.m==="trackEnd"||q.m==="end"||q.m==="carShade";
+      const budget=blocked39?0:.82;
       hits.push({near,far,budget});
     }
   }
@@ -4216,6 +4263,7 @@ function seTrace23(raw,x,y,z,vx,vy,vz,limit,layers){
   // union along the shot, without charging a second layer at mesh seams.
   hits.sort((a,b)=>a.near-b.near);
   const gain=layers.ap23?1.5:1;
+  const metric39=Math.hypot(vx,vy,vz);
   let total=0;
   for(let i=0;i<hits.length;){
     let {near,far,budget}=hits[i++];
@@ -4225,15 +4273,15 @@ function seTrace23(raw,x,y,z,vx,vy,vz,limit,layers){
       far=Math.max(far,overlap.far);
       budget=Math.min(budget,overlap.budget);
     }
-    const thick=far-near;
-    if(!budget||layers.length>=2||thick>budget*gain+eps||total+thick>1.62*gain+eps)return near;
+    const thick=(far-near)*metric39;
+    if(!budget||thick>budget*gain+eps||total+thick>1.18*gain+eps)return near;
     total+=thick;layers.push(near);
     (layers.factor23||=[]).push(Math.min(1,thick/(budget*gain)));
   }
   return limit
 }
 function seLoss23(layers,distance,type,load){
-  const fraction=load===14?.95:load===20?.65:type===3?.44:type===2&&!load?1:.75
+  const fraction=load===14?1:load===20?.65:type===3?.44:type===2&&!load?1:.75
   let value=1
   for(const at of layers)if(at<distance)value*=fraction
   return value
@@ -4790,7 +4838,7 @@ var Game = class {
       const layers = [];
       layers.ap23=p.mods?.[5]===14;layers.impact23=!!special20||p.mods?.[5]===17;
       let D=this.stop(x,y,z,dx,dy,dz,110,layers);
-      let enemy, head = false, low34=false;
+      let enemy, head = false, low34=false, limb39=false;
       for (let o of this.list)
         if (o.t !== p.t && o.hp > 0) {
           const ox = 1 / (dx || 1e-7), oy = 1 / (dy || 1e-7), oz = 1 / (dz || 1e-7);
@@ -4800,7 +4848,7 @@ var Game = class {
           if (Math.min(m, b) < D) {
             enemy = o;
             D = Math.min(m, b);
-            head = m <= b;low34=!head&&y+dy*D-q.y<(q.c?.28:.47);
+            head = m <= b;low34=!head&&y+dy*D-q.y<(q.c?.28:.47);limb39=p.w===30&&p.mods?.[5]===18&&!head&&hitLimb39(q,x+dx*D,y+dy*D,z+dz*D);
           }
         }
       if (this.range) {
@@ -4819,7 +4867,7 @@ var Game = class {
         );
         const screens = layers.reduce((n, t) => n + Number(t < D), 0);
         const multiplier = seLoss23(layers,D,g.type,p.mods?.[5]);
-        const nominal = Math.min(low34&&g.type===2?95:Infinity,hitPower25(p.w,g,head,p.bot)*falloff)*(p.mods?.[5]===25?Math.max(.22,1-D*.046):1);
+        const nominal = Math.min(low34&&g.type===2?95:Infinity,hitValue39(p.w,p.mods?.[5],g,head,p.bot,limb39,falloff))*(p.mods?.[5]===25?Math.max(.22,1-D*.046):1);
         const passed = g.type === 2 && !p.bot && screens === 1 && nominal >= 100 ? Math.max(100, nominal * multiplier) : nominal * multiplier;
         d.d += Math.max(
           1,
@@ -5215,7 +5263,7 @@ var Game = class {
     else if (!this.explore && !this.training) this.remain -= dt;
     if (this.online) {
       const s = [];
-      for (const q of this.list) s[q.id] = { x: q.x, y: q.y, z: q.z, c: q.c, resp: q.resp };
+      for (const q of this.list) s[q.id] = { x: q.x, y: q.y, z: q.z, c: q.c, yaw: q.yaw, resp: q.resp };
       this.history.unshift(s);
       if (this.history.length > 5) this.history.pop();
     }
@@ -5570,10 +5618,16 @@ function replaceMotion21(g,a,t,cap=10){
   a.tapDuck=slots[count].edge;
   return true;
 }
+function countPlay39(a){
+  const i=a.io
+  if(!i.hold&&(Math.abs(i.x)>.12||Math.abs(i.z)>.12||i.shoot||a.tapFire||i.e||a.tapUse||i.item||i.jump))
+    a.active39=(a.active39||0)+1
+}
 function stepMotion21(room,g,now){
   for(const p of room.members){
     const a=g.list.find(v=>v.id===p.slot);
     if(!a||!a.hp||g.wait||g.winner>=0){p.timeline21=null;continue}
+    if(room.open&&!p.held38&&!a.bot)countPlay39(a);
     const t=timeline21(p,a);
     if(t.queue.length){
       if(replaceMotion21(g,a,t))room.motion=true;
