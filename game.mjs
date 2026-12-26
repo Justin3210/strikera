@@ -3498,7 +3498,7 @@ function fly(g, dt) {
         t: a.t,
         kind: k === 8 ? "vapor27" : k === 1 ? "smoke" : k === 2 ? "slow" : k === 6 ? "heat" : "echo",
         life: k === 8 ? 11 : k === 1 ? 38.5 : k === 2 ? 6 : k === 6 ? 5 : 8,
-        r: k === 8 ? 6.625 : k === 1 ? 14.5 : k === 2 ? 5 : k === 6 ? 3.6 : 1
+        r: k === 8 ? 6.625 : k === 1 ? 8.7 : k === 2 ? 5 : k === 6 ? 3.6 : 1
       });
       g.events.push(["pop", a.id, x, h + 0.18, z, k===8?28:k]);
     }
@@ -3547,7 +3547,7 @@ var roles = [
     powers: [
       move("加速", "移动速度提高 38%，持续 7 秒。", 21),
       move("急救", "立即恢复 36 点生命，满血时不消耗。", 24),
-      move("烟幕", "生成半径 14.5 米的烟幕，持续 38.5 秒，可阻挡人机视线。")
+      move("烟幕", "生成半径 8.7 米的烟幕，持续 38.5 秒，可阻挡人机视线。")
     ]
   },
   {
@@ -3748,6 +3748,69 @@ function reboundCue27(g,a,step){
 }
 
 
+function bankDensity46(x,y,z){
+ const radius2=x*x+z*z
+ if(y<0||y>=.8||radius2>=1)return 0
+ const u=x+.031*Math.sin(10*z+6*y)+.014*Math.sin(18*y-8*x)
+ const v=z+.045*Math.sin(7*x-4*y)+.017*Math.sin(16*z+10*x)
+ const w=y+.025*Math.sin(8*x+4*z)*Math.sin(7*z-6*y)
+ // Smooth minimum of overlapping ellipsoids. Low banks spill beyond the
+ // rising centre, with gaps between the last wisps at the sides.
+ let m=2
+ function puff(cx,cy,cz,rx,ry,rz){
+   const d=((u-cx)/rx)**2+((w-cy)/ry)**2+((v-cz)/rz)**2
+   const edge=Math.max(0,.21-Math.abs(m-d))
+   m=Math.min(m,d)-edge*edge/.84
+ }
+ puff(-.02,.11,.01,.73,.324,.68)
+ puff(.14,.252,-.095,.487,.335,.465)
+ puff(-.208,.321,.103,.338,.349,.386)
+ puff(.36,.26,.312,.329,.266,.307)
+ puff(-.501,.211,-.254,.294,.24,.3)
+ puff(.213,.13,-.597,.332,.243,.335)
+ puff(-.24,.111,-.553,.316,.194,.292)
+ puff(.637,.15,-.19,.302,.234,.308)
+ puff(-.679,.109,.146,.273,.192,.295)
+ puff(-.421,.147,.528,.297,.212,.261)
+ puff(.025,.096,.628,.346,.19,.33)
+ puff(.713,.074,.265,.202,.147,.224)
+ const t=Math.max(0,Math.min(1,(1-m)/.78,(1-radius2)/.12))
+ return t*t*(3-2*t)
+}
+function smokeSight46(a,p,q,world){
+ const dx=q.x-p.x,dz=q.z-p.z,dy=q.y-p.y+((q.c?1:1.58)-(p.c?1:1.58))
+ const flat=dx*dx+dz*dz,d2=flat+dy*dy
+ if(d2<1.65*1.65)return false
+ const x=p.x-a.x,z=p.z-a.z,y=p.y+(p.c?1:1.58)-a.y
+ const r=cloudRadius25(a),snow=world.map===9
+ let start=0,end=1
+ if(flat>1e-8){
+   const t=-(x*dx+z*dz)/flat
+   const margin=r*r-(x+t*dx)**2-(z+t*dz)**2
+   if(margin<=0)return false
+   const half=Math.sqrt(margin/flat)
+   start=Math.max(0,t-half);end=Math.min(1,t+half)
+ }else if(x*x+z*z>=r*r)return false
+ if(start>=end)return false
+ const low=snow?-.2*r:0,high=snow?r:.8*r
+ if(Math.abs(dy)>1e-8){
+   const t0=(low-y)/dy,t1=(high-y)/dy
+   start=Math.max(start,Math.min(t0,t1));end=Math.min(end,Math.max(t0,t1))
+ }else if(y<low||y>high)return false
+ if(start>=end)return false
+ const d=Math.sqrt(d2)*(end-start),fade=cloudFade25(a),limit=p.bot?.83:1.91
+ if(d*fade<limit)return false
+ const n=Math.min(24,Math.max(2,Math.ceil(d/(r*.105))))
+ const step=(end-start)/n,depth=d*fade/n,base=snow?seSnowY(a.z):0
+ let total=0
+ for(let i=0;i<n;i++){
+   const t=start+(i+.5)*step,oz=z+t*dz
+   const slope=snow?seSnowY(a.z+oz)-base:0
+   total+=bankDensity46((x+t*dx)/r,(y+t*dy-slope)/r,oz/r)*depth
+   if(total>=limit)return true
+ }
+ return false
+}
 function plume34(x,y,z,age,cs,sn){
    const u=cs*x+sn*z,v=cs*z-sn*x;
    x=u-.123*(y+.46)+.072*Math.sin(5.2*v+2.7*y+age*.31);
@@ -3776,7 +3839,9 @@ function cloudFade25(f){
   return u*u*(3-2*u);
 }
 function inSmoke(a,p,q,world){
-  if((a.kind!=='smoke'&&a.kind!=='vapor27')||!(a.life>0))return false;
+  if(!(a.life>0))return false;
+  if(a.kind==='smoke')return smokeSight46(a,p,q,world);
+  if(a.kind!=='vapor27')return false;
   const dx=q.x-p.x,dz=q.z-p.z,dy=q.y-p.y+((q.c?1:1.58)-(p.c?1:1.58));
   const d=dx*dx+dy*dy+dz*dz;
   if(d<1.65*1.65)return false;
@@ -3790,7 +3855,7 @@ function inSmoke(a,p,q,world){
   const half=Math.sqrt(margin/e),start=Math.max(0,t-half),end=Math.min(1,t+half);
   if(start>=end)return false;
   const distance=Math.sqrt(d)*(end-start),fade=cloudFade25(a);
-  const limit44=p.bot&&a.kind==='smoke'?.83:1.91;
+  const limit44=1.91;
   if(distance*fade<limit44)return false;
   const n=Math.min(8,Math.max(2,Math.ceil(distance/(r*.335))));
   const stride=(end-start)/n,scale=distance/n*fade;
