@@ -94,9 +94,9 @@ var precision = (n) => Math.round(n * 1e3) / 1e3;
 // Ground floor + a continuous raised span. Coordinates in metres, Y is up.
 function gallery34(part,boxes){
   for(const side of [-1,1]){
-    const edge=side<0?-6.5:19.5,axis=edge+side*1.23
-    part('bridge','gallery34',axis,0,2.46,60,.58,5.22)
-    part('wall','vitrine34',edge+side*2.43,0,.66,60,5.22,5.8)
+    const edge=side<0?-6.5:19.5,axis=edge+side*1.98
+    part('bridge','gallery34',axis,0,3.96,60,.58,5.22)
+    part('wall','vitrine34',edge+side*3.93,0,.66,60,5.22,5.8)
     for(let k=-2;k<=2;k+=2)part('wall','flora34',edge+side*.294,k*12,.568,4.98,.65,5.8)
     for(const s of [-1,0,1]){
       part('rail','main39',side*3.41,s*25,.18,s?12:30,1.08,3.2)
@@ -104,7 +104,7 @@ function gallery34(part,boxes){
     }
     for(const sign of [-1,1]){
       const z=sign*17
-      part('rail','end39',axis,sign*29.92,2.46,.16,1.16,5.8)
+      part('rail','end39',axis,sign*29.92,3.96,.16,1.16,5.8)
       const landing=(a,b,y)=>{
         const x=(a+b)*.5,w=b-a
         part('bridge','link39',x,z,w,4,.4,y-.4)
@@ -126,10 +126,30 @@ function gallery34(part,boxes){
 }
 function bombSites40(map,base){
  const pts=base(map)
- if(map===3)return [pts[0],{x:21,z:0,y:0},{x:-31,z:8,y:0}]
- if(map===6)return [pts[0],{x:-39,z:0,y:0},{x:39,z:0,y:0}]
- if(map===7)return [pts[0],{x:6,z:-37,y:0},{x:-4,z:26,y:0}]
- return pts
+ const pair=[
+   [[-24,5],[27,5]], [[-25,5],[31,6]], [[-21,6],[32,11]],
+   [[22,17],[-32,10]], [[-34,19,3.2],[27,12,3.2]], null,
+   [[-40,12],[40,12]], [[-4,-40],[-4,26]],
+   [[10,23,10.4],[-2,-23]], [[16,41,18.2],[-19,9,11.8]]
+ ][map]
+ return pair?[pts[0],...pair.map(([x,z,y=0])=>({x,z,y}))]:pts
+}
+function routeChoice44(g,p){
+ if(g.seed44==null)g.seed44=Math.floor(Math.random()*4294967296)
+ const mix=x=>{
+   x=Math.imul(x^(x>>>16),0x7feb352d)
+   x=Math.imul(x^(x>>>15),0x846ca68b)
+   return (x^(x>>>16))>>>0
+ }
+ const turn=g.mode===1?g.round:g.mode===2?g.zone:Math.floor(g.time/17)
+ const key=mix(g.seed44^Math.imul(turn,0x9e3779b9)^p.t)
+ const u=mix(key^(p.id+1321))
+ const flank=mix(key^((p.id>>2)+53))&1
+ return {site:1+(flank^((p.id>>1)&1)),lane:(u/2147483648-1)*1.24,theta:(u&255)*.02454,goal:(u>>>8)%3}
+}
+function hold44(g,p,dt){
+ const extra=p.e>0&&!p.bot&&g.extra44>0?g.extra44:0
+ return (dt+extra)/5
 }
 function annex40(part,prop,ports){
  for(const d of [-1,1]){
@@ -1076,8 +1096,8 @@ function seRidgePlan(){
    add('wall','locker',s*4.27,0,59,2.2,2.82,1.25);
    add('rail','bar',s*3.46,3.2,64.39,4.1,1.03,.14);
    for(let j=0;j<10;j++){
-    let z=71.9-j*.8;
-    add('step','stair',s*8,0,z,4,.32*(j+1),.8,e>0?4:3)
+    let z=68.395-j*.41;
+    add('step','stair',s*7.5,0,z,3,.32*(j+1),.41,e>0?4:3)
    }
   }
  }
@@ -1093,7 +1113,7 @@ function seRidgePlan(){
   [-8.9,-20.5,6.8,1.61,1.54,0],[-20.4,-29.1,3.89,1.75,1.7,0],[17,-31,7.57,1.55,2,1],
   [7,-27.5,4,1.41,1.56,0],[-5.5,-36.73,7,1.28,1.42,1],[6.69,-45.1,4.4,1.51,1.79,0],
   [-19.9,2.1,3.56,1.7,1.68,0],[19.9,.2,3.56,1.7,1.68,0],
-  [-17.6,-48,4.45,1.67,1.69,0],[-2.5,44.1,6,1.5,1.7,1],[20.3,43,4.18,1.57,1.92,0]
+  [-17.6,-48,4.45,1.67,1.69,0],[-2.5,44.1,6,1.5,1.7,1],[20.3,43,4.18,1.57,1.92,0],[15,46,7.12,2.13,1.33,0]
  ]){
    const n=d>3?4:1;
    for(let j=0;j<n;j++){
@@ -1130,17 +1150,17 @@ function seRidgeObjectives(hill){
 function seRidgeCab(t,car={}){
  // Each half-loop takes 28 s. Smoothly brake over the last 2 s of the approach.
  const cycle=(t%56+56)%56,sign=cycle>=28?-1:1,f=cycle%28;
- const R=3.35,turn=R*Math.PI/2,slow=(28+2*turn+20)/16,fast=(50-slow)/5;
+ const R=3.35,turn=R*Math.PI/2,run44=18.3,slow=(2*run44+2*turn+20)/16,fast=(50-slow)/5;
  let x,z;
  if(f<6||f>22){
   const a=Math.min(f,28-f),d=Math.max(0,a-4);
   z=fast*a-(fast-slow)*d*d*.25;
   x=-(10+R)*(f<6?1:-1);
  }else{
-  const a=(f-6)*slow,mid=14+turn+10,h=a<=mid?1:-1,l=Math.min(a,mid*2-a);
-  if(l<=14){z=50+l;x=-h*(10+R)}
-  else if(l<14+turn){let b=(l-14)/R;z=64+R*Math.sin(b);x=-h*(10+R*Math.cos(b))}
-  else{z=64+R;x=(a-mid)}
+  const a=(f-6)*slow,mid=run44+turn+10,h=a<=mid?1:-1,l=Math.min(a,mid*2-a);
+  if(l<=run44){z=50+l;x=-h*(10+R)}
+  else if(l<run44+turn){let b=(l-run44)/R;z=50+run44+R*Math.sin(b);x=-h*(10+R*Math.cos(b))}
+  else{z=50+run44+R;x=(a-mid)}
  }
  car.x=x*sign;car.z=z*sign;car.y=seSnowY(car.z)+3.2;
  return car
@@ -1161,7 +1181,7 @@ function seRidgeTick(g,dt){
  for(const p of g.list||[])if(p.hp&&p.ski)rack&=~(1<<(p.ski-1));
  g.ridgeRack=rack;}
  for(let j=0;j<12;j++)seRidgeCab(g.ridgeClock+56*j/12,lift.cars[j]);
- if(g.mode===1)Object.assign(g.points[2],lift.cars[0])
+ 
 }
 function seRidgeBody(lift){
  let n=0;
@@ -1234,32 +1254,9 @@ function seSnowOffer(g,p){
  }
  return null
 }
-function seIceGoal(g,p,goal,guide=false){
- if(g.mode!==1||goal!==g.points[2])return goal;
- if(p.cab===1)return p;
- // Meet the next green cabin at a platform instead of pursuing it from below.
- const sign=p.z>0?1:-1;
- if(!guide&&(!g.plant||g.plant<0)){
-  if((p.id>>1)%3!==1)return g.points[1];
- }
- if(!p.platform||g.time>p.platform.until||p.platform.life!==p.resp){
-  let best=1e6;
-  for(let i=0;i<57;i++){
-   const q=seRidgeCab(g.ridgeClock+i);
-   if(Math.abs(q.x)<13||Math.abs(Math.abs(q.z)-60)>2.15)continue;
-   const near=Math.sign(q.z),x=Math.sign(q.x)*10.8;
-   const eta=Math.hypot(x-p.x,near*60-p.z)/5+(p.y<seSnowY(p.z)+2.92?3:0);
-   const cost=i+(i+.85<eta?56:0)+(near===sign?0:2);
-   if(cost<best){
-    best=cost;p.platform={x,y:seSnowY(q.z)+3.2,z:near*60,until:g.time+i+1.8,life:p.resp}
-   }
-  }
- }
- return p.platform||g.points[1]
-}
 function seRidgeInput(g,p){
  const a=p.io;
- if(p.bot&&g.mode===1&&p.cab===1){a.x=a.z=0;a.e=true}
+ 
  if(p.ski||p.climb){
   a.shoot=a.aim=a.item=a.hold=p.tapFire=p.tapAim=false;
   p.hold=p.burst=0;p.cut151=null
@@ -1269,7 +1266,8 @@ function seSnowExit(lift,p,c,exit,dz){
  // Exit through an actual side opening; never phase through a pylon, girder or another cabin.
  const x=c.x+exit*2.38,z=c.z+dz;
  for(const o of lift.g.boxes){
-  if(o.y>=c.y+1.84||o.y+o.h<=c.y+.001||Math.abs(o.z-z)>o.d*.5+.45)continue;
+  if(o.y>=c.y+1.84+p.cabHop||o.y+o.h<=c.y+.001||Math.abs(o.z-z)>o.d*.5+.45)continue;
+  if((o.x-c.x)*exit>=1.55&&Math.abs(o.x-c.x)<2.38+o.w*.5+.46)return false;
   if(Math.abs(x-o.x)<o.w*.5+.46)return false
  }
  for(const car of lift.cars)if(car!==c&&Math.abs(car.x-x)<2.24&&Math.abs(car.z-z)<2.19)return false;
@@ -1327,15 +1325,15 @@ function seSnowRide(p,i,dt,lift,predict){
   p.cabZ=clamp(p.cabZ+dz*step19,-1.12,1.12)
  }
  p.x=c.x+p.cabX;p.y=c.y+p.cabHop;p.z=c.z+p.cabZ;
- // Mid-span side doors are closed to walking. Disembark only where a platform meets a door.
- if(!p.cabEntry&&p.gnd&&!i.jump&&Math.abs(p.cabX)>1.49&&Math.abs(p.cabZ)<.78&&dx*p.cabX>.34){
+ // An intentional lateral input exits either opening, with or without a jump.
+ if(!p.bot&&!p.cabEntry&&Math.abs(p.cabX)>1.48&&Math.abs(p.cabZ)<.69&&dx*p.cabX>.24){
   const offset=clamp(p.cabZ,-.59,.59),exit=Math.sign(p.cabX);
   const xp=c.x+exit*2.38,zp=c.z+offset;
   const platform=g.boxes.some(q=>(q.m==="platform"||q.m==="porch")&&Math.abs(q.x-xp)<q.w/2-.16&&Math.abs(q.z-zp)<q.d/2-.18&&Math.abs(c.y-q.y-q.h)<.05);
-  if(platform&&seSnowExit(lift,p,c,exit,offset)){
+  if(seSnowExit(lift,p,c,exit,offset)){
    p.x=xp;p.z=zp;
-   p.vx=exit*3.1;p.vy=0;p.vz=dz*2;
-   p.cab=p.cabX=p.cabZ=p.cabEntry=p.cabHop=p.cabSpeed=0;p.iceCool=.45;p.gnd=true
+   p.vx=exit*(i.run?5.4:3.1);p.vy=p.cabSpeed||0;p.vz=dz*2;
+   p.cab=p.cabX=p.cabZ=p.cabEntry=p.cabHop=p.cabSpeed=0;p.iceCool=.45;p.gnd=platform&&p.y<=c.y+.002
   }
  }
  return true
@@ -1364,8 +1362,8 @@ function cabinContact34(p,lift){
       const n=Math.ceil(Math.max(Math.abs(x),Math.abs(z))/.15)
       for(let j=1;j<=n;j++)if(!clear(p.x+x*j/n,p.z+z*j/n))return false
       p.x+=x;p.z+=z
-      if(x)p.vx=Math.sign(x)*Math.max(2.25,Math.sign(x)*p.vx)
-      if(z)p.vz=Math.sign(z)*Math.max(2.25,Math.sign(z)*p.vz)
+      if(x&&p.vx*x<0)p.vx=0
+      if(z&&p.vz*z<0)p.vz=0
       p.slide=p.dash=0
       return true
     }
@@ -2638,7 +2636,7 @@ function tune20(g,m) {
   if(a===15){v.pellets=2;v.damage*=.55;v.hip*=1.45;v.ads*=1.45}
   if(a===16)v.load=Math.round(v.load*115)/100;
   if(a===17){v.damage=g.pellets===9?10:12}
-  if(a===18){v.pellets=2;v.damage=31;v.hip*=1.4;v.ads*=1.4}
+  if(a===18){v.pellets=2;v.damage=31;v.hip*=1.12;v.ads*=1.02;v.optimal44=40}
   if(a===19){v.damage*=1.1;v.ads*=1.20}
   if(a===20)v.damage*=.92;
   if(a===21)v.damage*=1.15;
@@ -3616,7 +3614,8 @@ function inSmoke(a,p,q,world){
   const half=Math.sqrt(margin/e),start=Math.max(0,t-half),end=Math.min(1,t+half);
   if(start>=end)return false;
   const distance=Math.sqrt(d)*(end-start),fade=cloudFade25(a);
-  if(distance*fade<1.91)return false;
+  const limit44=p.bot&&a.kind==='smoke'?.83:1.91;
+  if(distance*fade<limit44)return false;
   const n=Math.min(8,Math.max(2,Math.ceil(distance/(r*.335))));
   const stride=(end-start)/n,scale=distance/n*fade;
   const phase=.329*a.x+.447*a.z,cs=Math.cos(phase),sn=Math.sin(phase);
@@ -3631,7 +3630,7 @@ function inSmoke(a,p,q,world){
     const ey=above-.24,len=Math.sqrt(vx*vx+ey*ey+vz*vz);
     if(len>.02&&world.stop(a.x,a.y+.24,a.z,vx/len,ey/len,vz/len,len)<len-.015)continue;
     traversed+=f*f*(3-2*f)*scale;
-    if(traversed>=1.91)return true
+    if(traversed>=limit44)return true
   }
   return false
 }
@@ -4712,7 +4711,7 @@ function watch27(game,p,dt,engaged){
 }
 
 function gamePoint27(game,p){return game.points.find((a,k)=>k>0&&dist(p,a)<2.68&&Math.abs(p.y-(a.y||0))<1.92&&
-      (game.map!==9||k!==2||p.cab===1)&&(game.plant<0?p.t===game.attack:p.t!==game.attack&&k===game.plant));}
+      (game.map!==9||!p.ski&&!p.cab)&&(game.plant<0?p.t===game.attack:p.t!==game.attack&&k===game.plant));}
 function specialImpact20(p,gun){
   const v=p.mods?.[5];
   return armFits19(armSockets19(p.w)[5],v)&&(v===4||v===5||v===23||v===24)
@@ -4886,7 +4885,7 @@ var Game = class {
   spawn(p, init = false) {
     p.cut151=null;
     const baseY = this.map === 4 ? 3.2 : 0;
-    const l = p.id >> 1, s = ((this.map===8 || (this.map === 9 || this.map === 3 || this.map === 6 || this.map === 7)) && this.mode === 1 ? p.t !== this.attack : p.t) ? -1 : 1;
+    const l = p.id >> 1, s = (this.mode === 1 ? p.t !== this.attack : p.t) ? -1 : 1;
     const entries = lanes40(this.map,s);
     let X2 = entries[l % entries.length];
     if (!init && this.map!==8 && this.map!==7 && this.map!==9) {
@@ -5051,7 +5050,7 @@ var Game = class {
       if (enemy && enemy.guard <= 0) {
         let d = hits.get(enemy) || { d: 0, head: false };
         const falloff = g.type===3&&p.mods?.[5]===3?slugRange20(D):clamp(
-          1 - Math.max(0, D - [29, 13, 100, 7, 18][g.type]) * (g.type === 3 ? 0.04 : 0.013),
+          1 - Math.max(0, D - (g.optimal44??[29, 13, 100, 7, 18][g.type])) * (g.type === 3 ? 0.04 : 0.013),
           0.42,
           1
         );
@@ -5144,8 +5143,8 @@ var Game = class {
     }
     const a=pt(start),b=pt(goal),sx=b.x-a.x,sz=b.z-a.z;
     const length=Math.max(1,Math.hypot(sx,sz)),ux=sx/length,uz=sz/length;
-    const offset=[0,1,-1,.53,-.53,0][role%6]*(p.t?-1:1);
-    const bias=offset*Math.min(16,Math.max(0,(length-8)*.42));
+    const offset=routeChoice44(this,p).lane;
+    const bias=offset*Math.min(19,Math.max(0,(length-8)*.45));
     let size=1,best=start,score=Infinity;
     prev[start]=start;cost[start]=0;rank[start]=0;slot[start]=1;heap[0]=start;
     while(size){
@@ -5199,28 +5198,29 @@ var Game = class {
     return result
   }
   destination19(p,role,target){
+    const style44=routeChoice44(this,p);
     if(!this.mode){
       if(!target){
         const echo=this.fields.find(f=>f.kind==="echo"&&f.t!==p.t&&dist(p,f)<21);
         if(echo)return echo;
       }
-      if(p.botGoal===2&&this.time%65<36)return botPerch(this.map,p.t);
-      if(p.botGoal===1&&this.time%57<27){
+      if(style44.goal===2&&this.time%65<36)return botPerch(this.map,p.t);
+      if(style44.goal===1&&this.time%57<27){
         const wing=p.t?[[54,3.2,17],[47,3.2,0],[47,0,6],[31,0,5],[31,6.4,0]]:
           [[-52,3.2,-7],[-46,3.2,-5],[-48,3.2,3],[-30,0,4],[-5,0,0]];
         const [x,y,z]=this.map===8 ? (p.t?[-21,3.2,17]:[24,3.2,-7]) : this.map===9 ? (p.t?[18,9,-5]:[-17,14,20]) : this.map===7 ? (p.t?[-15,0,22]:[5,0,-20]) : this.map===6 ? seMallWing(p.t) : wing[this.map]||[0,0,0];
         return {x,y,z};
       }
-      const foes=this.list.filter(o=>o.t!==p.t&&o.hp>0);
-      return this.time%44<11 ? this.points[p.botGoal] : foes[(p.id+Math.floor(this.time/7))%foes.length]||this.points[0]
+      const foes=this.list.filter(o=>o.t!==p.t&&o.hp>0&&!this.obscured(p,o));
+      return this.time%44<11 ? this.points[style44.goal] : foes[(p.id+Math.floor(this.time/7))%foes.length]||this.points[0]
     }
     const planted=this.plant>0, index=this.mode===2?this.zone:planted?this.plant:
-      this.map===9?(role%3===1?2:1):1+((role+this.round+(p.t===this.attack?0:1))%2);
+      style44.site;
     const spot=this.points[index];
-    if(this.map===9&&index===2&&this.mode===1)return seIceGoal(this,p,spot);
+    
     const radius=this.mode===2?[0,3.2,3.2,2.2,2.2,1][role%6]:[0,0,2,2,1.65,1.65][role%6];
     if(radius===0)return spot;
-    const angle=(role-1)*2.36+index*1.2+p.t*Math.PI;
+    const angle=style44.theta;
     const goal={x:spot.x+radius*Math.cos(angle),y:spot.y||0,z:spot.z+radius*Math.sin(angle)};
     const ix=this.nav.near(goal);
     if(ix>=0&&Math.abs(this.nav.y[ix]-goal.y)<.9&&dist(spot,pt(ix))<(this.mode===2?4.0:2.95))return goal;
@@ -5238,6 +5238,12 @@ var Game = class {
     if(p.daze>.24){p.watch27=null;i.x=i.z=p.aimTime=0;return}
     const threats=p.threat19;
     let target=this.list.find(q=>q.id===p.target);
+    if(target&&this.fields.length&&this.obscured(p,target)){
+      p.target=-1;p.aimTime=p.lock19=p.respond19=p.burst=0;p.tapFire=false;
+      threats?.delete(target.id);
+      if(p.dest19===target){p.dest19=null;p.path=[];p.stuck=0}
+      target=undefined
+    }
     if(p.think<=0){
       p.think=(expert?.082:.122)+.041*Math.random();
       let best=-Infinity,choice;
@@ -5294,7 +5300,7 @@ var Game = class {
     let speed=path.length?(careful27?.8:expert?1:.91):0;
     let yaw=p.yaw,pitch=0;
     const spot=planting27;
-    if(this.mode===1&&this.map===9&&p.platform&&!p.cab)i.e=true;
+    
     if(spot&&!target){speed=0;i.e=true}
     if(target){
       const d=dist(p,target),counter=p.respond19>now;
@@ -5386,15 +5392,15 @@ var Game = class {
       }
       for (const p of live) {
         const spot = this.points.findIndex(
-          (a, n) => n > 0 && (this.map!==9||!p.ski&&(n!==2||p.cab===1)) && dist(p, a) < 3.35 && Math.abs(p.y - (a.y || 0)) < 2
+          (a, n) => n > 0 && (this.map!==9||!p.ski&&!p.cab) && dist(p, a) < 3.35 && Math.abs(p.y - (a.y || 0)) < 2
         );
         if (p.io.e && !p.io.shoot && spot >= 1 && (this.plant < 0 ? p.t === this.attack : p.t !== this.attack && spot === this.plant)) {
-          p.e += dt / 5;
+          p.e += hold44(this,p,dt);
           if (p.e >= 1-1e-9) {
             p.e = 0;
             if (this.plant < 0) {
               tally40(this,p,0,false,false,1);this.plant = spot;
-              this.fuse = this.map===9&&this.plant===2?64:32;
+              this.fuse = 32;
               this.events.push(["r", this.attack, "已下包"]);
             } else {
               tally40(this,p,0,false,false,2);this.roundOver(1 - this.attack, "已拆包");
@@ -5444,7 +5450,7 @@ var Game = class {
         this.attack = 1 - this.attack;
         this.plant = -1;
         this.fuse = 0;
-        seRidgeReset(this);for (const p of this.list) this.spawn(p, true);
+        seRidgeReset(this);for(const prev44 of this.list)prev44.hp=0;for (const p of this.list) this.spawn(p, true);
       }
       return;
     }
@@ -5902,6 +5908,7 @@ class Hub {
   advance() {
     const now = Date.now();
 
+    let drop44=Math.max(0,Math.min(.5,(now-this.lastTime)/1000)-.15);
     this.acc += clamp((now - this.lastTime) / 1e3, 0, 0.15);
     this.lastTime = now;
     for (const p of this.clients)
@@ -5913,6 +5920,7 @@ class Hub {
         }
       }
     while (this.acc >= 1 / 30) {
+      const extra44=drop44;drop44=0;
       this.acc -= 1 / 30;
       for (const r2 of this.rooms.values())
         if (r2.game) {
@@ -5923,7 +5931,7 @@ class Hub {
               if (a) Object.assign(a.io, blank(), { yaw: a.yaw, pitch: a.pitch });
             }
           stepMotion21(r2,g,now);
-          g.step(1 / 30);
+          g.extra44=extra44;g.step(1 / 30);g.extra44=0;
           r2.tick++;
           if (!(r2.tick % 2) && g.winner < 0 && !r2.motion) continue;
           r2.motion=false;
