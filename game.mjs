@@ -2584,11 +2584,20 @@ function gun(name, type, damage, rate, mag, load, hip, ads, kick, zoom, color, d
   
 // A single table for the workshop, HUD and both game simulations.
 // Cache immutable variants and leave the factory weapons untouched.
+const noseList42=[{"name":"原装枪口","ids":[],"audio":100,"flare":100,"aim":0,"kick":100,"spread":100,"edge":"#9fb9bf"},{"name":"罐式消音器","ids":[30],"audio":32,"flare":18,"aim":-7,"kick":100,"spread":100,"edge":"#79f8ff"},{"name":"轻型消音器","ids":[3,4,10,11,13,15,19,21,22,24],"audio":58,"flare":55,"aim":-3,"kick":100,"spread":100,"edge":"#b1d2dc"},{"name":"战术消音器","ids":[0,1,2,5,6,18,20,23,25,27,32],"audio":42,"flare":32,"aim":-5,"kick":100,"spread":100,"edge":"#deb079"},{"name":"消焰器","ids":[0,1,2,3,4,5,6,7,8,9,10,11,13,14,15,18,19,20,21,22,23,24,25,27,29,30,31,32],"audio":100,"flare":8,"aim":-2,"kick":100,"spread":100,"edge":"#a2dcc8"},{"name":"制退器","ids":[0,1,2,5,6,7,9,11,13,14,18,20,23,25,27,29,30,31,32],"audio":115,"flare":100,"aim":0,"kick":82,"spread":100,"edge":"#ffad66"},{"name":"补偿器","ids":[0,2,3,4,10,15,18,19,21,22,23,24,25,29,30,31,32],"audio":100,"flare":120,"aim":0,"kick":90,"spread":95,"edge":"#84c4ff"},{"name":"收束器","ids":[8,9],"audio":100,"flare":100,"aim":-5,"kick":100,"spread":88,"edge":"#cad1de"}];
+function allowedNose42(id,slot){
+  return Number.isInteger(slot)&&slot>0&&noseList42[slot]?.ids.includes(id)?slot:0
+}
+function extendMods42(clean,raw,id){
+  const slot=Array.isArray(raw)?raw[6]:0
+  if(Number.isInteger(slot)&&slot>0&&slot<noseList42.length&&(id===undefined||allowedNose42(id,slot)))clean.push(slot)
+  return clean
+}
 const variants20=new WeakMap();
 function variantCode23(m){
   let key=0;
   for(let i=0;i<5;i++)key=10*key+(m[i]||0);
-  return key*32+(m[5]||0)
+  return (key*32+(m[5]||0))*8+(m[6]||0)
 }
 function tune20(g,m) {
   if(!m||g.type===5)return g;
@@ -2636,6 +2645,11 @@ function tune20(g,m) {
   if(a===22)v.rate*=1.2;
   if(a===23)v.damage=45;
   v.damage=Math.round(v.damage*100)/100;
+  const nose=noseList42[m[6]||0]
+  if(nose&&nose.spread!==100){
+    v.ads*=nose.spread/100
+    v.hip*=nose.spread/100
+  }
   if(bag.size>128)bag.clear();
   bag.set(key,v);return v
 }
@@ -2711,12 +2725,13 @@ function handling20(id,m){
   const [opt=0,l=0,s=0,g=0,mag=0,a=0]=m||[];
   const speed=(id===29?.82:id===31?.77:id===32?.92:1)+[0,.2,0,.12,.25][l]+[0,.15,0,.12,.22,-.09,0][s]+[0,0,.08,.05,-.12,0,.06][g]-(mag===9?.05:0)+(a===13?.18:a===10?.15:0);
   const kick=(l===4?1.06:1)*[1,1,.8,.88,1.08,.74,.8][s]*[1,.78,.92,1,.71,.87,.86][g]*(a===2?.82:a===1?1.05:a===9?1.16:a===16?.74:a===6?.88:a===20?.78:a===21?1.2:a===22?1.15:1);
-  return {speed,kick}
+  const nose=noseList42[allowedNose42(id,m?.[6])]
+  return {speed:speed+nose.aim/100,kick:kick*(nose.kick/100)}
 }
 function armSockets19(id){return Number.isInteger(id)&&socket20[id]||socket20[12]}
   function armFits19(mask,n){return Number.isInteger(n)&&n>=0&&n<26&&!!(mask&(1<<n))}
   function armMods19(id,values){
-    return armSockets19(id).map((mask,i)=>Array.isArray(values)&&armFits19(mask,values[i])?values[i]:0)
+    return extendMods42(armSockets19(id).map((mask,i)=>Array.isArray(values)&&armFits19(mask,values[i])?values[i]:0),values,id)
   }
   var guns = [
   gun("AR-16", 0, 25, 10, 32, 1.65, 0.034, 4e-3, 0.013, 1.42, "#526055", "全自动 · 均衡"),
@@ -2762,7 +2777,7 @@ var secondary = (w) => {
   return Number.isInteger(w) && ((_a = guns[w]) == null ? void 0 : _a.type) >= 4;
 };
 var modList = [["原装","RDS-1 红点","HWS-2 全息","M3 短镜","LR-5 长镜","半框红点","经典红点","菱窗绿点","广角全息","微筒瞄具","短焦棱镜"],["不安装","L1 战术激光","L2 可见激光","L3 组合激光","L4 微型激光"],["原装","CQ 伸缩托","UR 特种枪托","S1 骨架托","R4 折叠托","PR 可调枪托","M96 木匣托"],["原装","V1 垂直握把","AG 斜握把","HS 止手器","BR 两脚架","G5 指槽握把","P6 防滑握片"],["原装","加长弹匣","短弹匣","SA-20 弹鼓","加长弹仓","加长盒匣","扩容底座","弹链箱","顶置长匣","双联弹匣"],["普通弹","高速弹","低压弹","独头弹","毒气弹","爆炸弹","精密弹","鸟弹","空尖弹","重弹头弹","竞赛级弹","短程平尖弹","鹿弹","轻质芯弹","钨芯穿甲弹","双联弹","重型弹链","龙息弹","双头弹","平头弹","亚音速弹","高密度芯弹","速射弹","小型爆炸弹","瓦斯弹","微霰弹（鼠弹）"]];
-var safeMods = (m) => modList.map((row, j) => Array.isArray(m) && Number.isInteger(m[j]) && row[m[j]] ? m[j] : 0);
+var safeMods = (m) => extendMods42(modList.map((row, j) => Array.isArray(m) && Number.isInteger(m[j]) && row[m[j]] ? m[j] : 0),m);
 var paints = [
   ["原厂", 0, ""],
   ["海军灰", 90, "#446379"],
@@ -2773,14 +2788,22 @@ var paints = [
 function cleanProfile() {
   return { nick: "", xp: 0, coins: 0, k: 0, d: 0, wins: 0, games: 0, rp: [0, 0, 0], owned: [0], paint: 0 };
 }
-function normalizeRank39(profile){
-  const values=profile.rp
-  if(!Array.isArray(values)||values.length!==3||!values.every(v=>Number.isSafeInteger(v)&&v>=0))
-    profile.rp=[0,1,2].map(i=>Number.isSafeInteger(values?.[i])&&values[i]>=0?values[i]:0)
-  return profile.rp
+function accountRP42(profile){
+  const valid=value=>Number.isSafeInteger(value)&&value>=0
+  if(valid(profile?.rp42))return profile.rp42
+  const old=profile?.rp
+  let total=0
+  for(let i=0;i<3;i++)if(valid(old?.[i]))total+=old[i]
+  return Math.min(Number.MAX_SAFE_INTEGER,total)
+}
+function normalizeRank39(profile,total=accountRP42(profile)){
+  const rp=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,total))
+  profile.rp42=rp
+  profile.rp=[rp,rp,rp]
+  return rp
 }
 function settleRank39(profile,room,g,a,win){
-  const mode=g.mode,points=normalizeRank39(profile),before=points[mode]
+  const mode=g.mode,before=accountRP42(profile)
   const ranked=!!room.ranked,short=g.time<20
   const threshold=Math.ceil(Math.min(12,g.time*.1)*30)
   // A still-live pre-update bridge can finish a match without the extra
@@ -2795,8 +2818,8 @@ function settleRank39(profile,room,g,a,win){
   else if(g.reason==='另一方已离开'||!room.members.some(q=>q.slot%2!==a.t&&!q.held38))
     reason='对手未完成比赛'
   else delta=win>0?8:win===0?5:3
-  const after=points[mode]=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,before+delta))
-  return {before,after,mode,ranked,eligible:!reason,reason}
+  const after=normalizeRank39(profile,before+delta)
+  return {before,after,mode,ranked,eligible:!reason,reason,shared42:true}
 }
 function reward(p, m, k, d, win, room, g, a) {
   const xp = 50 + 12 * k + 50 * Math.max(0, win), coins = 15 + 3 * k + 20 * Math.max(0, win);
@@ -3744,7 +3767,7 @@ function hipCone(weapon,player){
   return weapon.hip*scale*(1+Math.min(.48,Math.hypot(player.vx,player.vz)*.05));
 }
 function seActorSkin15(value,bot){
-  return !bot && (value===1 || value===2) ? value : 0;
+  return !bot && Number.isInteger(value) && value>=1 && value<=6 ? value : 0;
 }
 const bare20=Object.freeze([0,0,0,0,0,0]);
 function gunMods20(actor,id=actor.w) {
