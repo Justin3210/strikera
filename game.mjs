@@ -64,7 +64,7 @@ var bands = [
   [[-51, 51, -38, 38]],
   [[-52, 52, -38, 38]],
   [[-35, 25, -16, 16]],
-  [[-50, 50, -33, 33]], [[-34,34,-48,48]], [[-34, 34, -48, 48]], [[-76,76,-25,25]]
+  [[-50,-42,-33,33],[-42,42,-46,46],[42,50,-33,33]], [[-44,44,-48,48]], [[-34, 34, -48, 48]], [[-76,76,-25,25]]
 ];
 var inside = (map, x, z) => bands[map].some(([s, n, l, r2]) => z >= s && z <= n && x > l && x < r2);
 var X = 67;
@@ -124,6 +124,60 @@ function gallery34(part,boxes){
     }
   }
 }
+function bombSites40(map,base){
+ const pts=base(map)
+ if(map===3)return [pts[0],{x:21,z:0,y:0},{x:-31,z:8,y:0}]
+ if(map===6)return [pts[0],{x:-39,z:0,y:0},{x:39,z:0,y:0}]
+ if(map===7)return [pts[0],{x:6,z:-37,y:0},{x:-4,z:26,y:0}]
+ return pts
+}
+function annex40(part,prop,ports){
+ for(const d of [-1,1]){
+   const holes=d<0?[[-38,4],[-21.6,5.4],[0,5.4],[21.6,5.4],[38,4]]:
+     [[-38,4],[-22.5,4],[-7.5,4],[7.5,4],[22.5,4],[38,4]]
+   let prev=-50
+   for(const [z,w] of holes){
+     const edge=z-w*.5
+     part('wall','arcWall40',33.22*d,(prev+edge)*.5,.44,edge-prev,15)
+     part('wall','arcTop40',33.22*d,z,.44,w,11.55,3.45)
+     ports.push({d,z,w})
+     prev=z+w*.5
+   }
+   part('wall','arcWall40',33.22*d,(prev+50)*.5,.44,50-prev,15)
+   part('edge','edge',46.25*d,0,.5,85,6.2)
+   part('roof','roof',39.72*d,0,12.56,84,.46,5.32)
+   for(const s of [-1,1]){
+     part('edge','edge',d*39.5,s*42.25,13,.5,6.2)
+     // Alternating cover breaks the diagonal from either arrival gate.
+     prop('kiosk',d*(39.5+s*1.5),s*29,6,3,2.55)
+     prop('seat',d*(39.5-s*3.8),s*32.6,3.2,1.25,.95)
+     prop('planter',d*(39.5-s*3.8),s*24.5,3.2,1.45,1.12)
+     prop('ad',d*(39.5-s*2.4),s*16,6,1,2.8)
+     prop('planter',d*(39.5+s*4.6),s*15.2,1.35,5.3,1.12)
+     prop('planter',d*(39.5+s*2.2),s*6,4.6,1.52,1.12)
+     prop('seat',d*(39.5+s*2.2),s*7.46,4,1.25,.95)
+   }
+ }
+}
+function ramparts40(put,solid,cover){
+ for(const d of [-1,1]){
+   put('edge','edge',48.25*d,0,.5,89,14)
+   put('edge','edge',0,44.25*d,96,.5,14)
+   for(const [x,z,h] of [[-30,38,2.7],[-11,40,2.4],[18,38,2.58],[32,40,2.5]]){
+     solid('stoneWall',x-.55,x+.55,d>0?z-2.3:-z-2.3,d>0?z+2.3:-z+2.3,h)
+     cover('crate',x+1.71,d*z,2.1,2.1,1.39)
+     cover('barrel',x+2.31,d*(z-1.74),1.1,1.1,1.28)
+   }
+ }
+ // Defensible approaches from the inn and the north market.
+ cover('cart',1.44,-37,2,3.2,1.36)
+ cover('crate',11.8,-38.1,2.1,2,1.68)
+ cover('barrel',13.52,-38.1,1.1,1.1,1.28)
+ cover('cart',1,38,3.2,2,1.36)
+ solid('fence',6,12,35.4,36.1,1.4)
+ solid('fence',-22,-16,-39.8,-39.1,1.4)
+ solid('fence',-22,-16,36,36.7,1.4)
+}
 function seMallPlan() {
   const boxes = [], shops = [], doors = [];
   function part(k,m,x,z,w,d,h,y=0,shop=-1) {
@@ -133,7 +187,7 @@ function seMallPlan() {
   }
   const prop=(m,x,z,w,d,h,y=0)=>part("cover",m,x,z,w,d,h,y);
   for (const side of [-1,1]) {
-    part("edge","edge",33.25*side,0,.5,101,15);
+    // Each wing now has independent walls and a ceiling.
     part("edge","edge",0,50.25*side,66,.5,15);
   }
   part("bridge","span",0,0,7,62,.4,2.8);
@@ -215,9 +269,10 @@ function seMallPlan() {
     prop("planter",side*2.32,side*9,1.5,4,1.05,3.2);
     prop("seat",-side*2.28,side*22,1.35,4,.95,3.2);
   }
-  prop("ad",-30.5,0,5,1,2.8);
+  prop("ad",-28,-5,5,1,2.8);
   gallery34(part,boxes);
-  return {boxes, decor:[], shops, doors};
+  const ports40=[]; annex40(part,prop,ports40);
+  return {boxes, decor:[], shops, doors, ports40};
 }
 
 function seMallObjectives(hill) {
@@ -240,10 +295,7 @@ function seTownPlan(){
   const cover=(m,x,z,w,d,h,y=0)=>put("cover",m,x,z,w,d,h,y);
   const house=(l,r,s,n,h,id)=>{solid("house",l,r,s,n,h).id=id};
   const rail=(x,z,w,d,y=3.2)=>put("rail","rail",x,z,w,d,1.04,y);
-  for(const s of [-1,1]){
-    put("edge","edge",48.25*s,0,.5,69,14);
-    put("edge","edge",0,34.25*s,96,.5,14);
-  }
+  ramparts40(put,solid,cover);
   // Continuous walls punctuated by full-height entrances and raised window sills.
   // The upper storey is a single collider. Empty space below stays walkable.
   function guild(l,r,s,n,id,sides){
@@ -378,8 +430,22 @@ function seTownObjectives(hill) {
   if(hill) sites.push({x:-19,y:3.2,z:-10},{x:34,y:3.2,z:11});
   return sites;
 }
+function lanes40(map,sign){
+ if(map===3)return sign>0?[16.8,-8.35,5.5,11,8.36,13.8,2.5,-2,-5.8,19.4]:[-5.45,9.6,20.4,-8.45,13.3,7.475,-2.45,1.4,4.35,16.75]
+ return [0,6.6,-6.5,14,-14,-3.25,3.2,-10,10,17]
+}
+function balance40(game){
+ if(game.mode!==1)return
+ const used=new Set(game.list.map(a=>a.id))
+ const count=[0,0]
+ for(const a of game.list)count[a.t]++
+ const target=game.fill?5:Math.max(...count)
+ for(let side=0;side<2;side++)for(let id=side;count[side]<target&&id<10;id+=2){
+   if(!used.has(id)){game.bot40(id);count[side]++}
+ }
+}
 function seTownSpawn(team,lane,init,roster,me) {
-  const x=team===1?43:-41, slots=[0,2.4,-2.4,5.4,-5.4,4];
+  const x=team===1?43:-41, slots=[0,2.8,-2.8,5.6,-5.6,4.2,-4.2,7,-7,1.4];
   let z=slots[lane%slots.length];
   if(!init) {
     let best=-1e5;
@@ -623,7 +689,7 @@ function seHubPoints(hill){
   return p;
 }
 function seHubSpawn(team,lane,init,roster,me){
-  const pts=team===1?[[-42,14],[-44,11],[-42,18],[-45,15],[-39,18],[-45,19]]:[[42,-8],[44,-11],[38,-11],[45,-9],[40,-7],[46,-13]];
+  const pts=team===1?[[-42,14],[-44,11],[-42,18],[-45,15],[-39,18],[-45,19],[-42,11],[-42,16],[-40,15],[-44,13]]:[[42,-8],[44,-13],[38,-8],[45,-9],[40,-7],[46,-13],[40,-13],[41,-10],[45,-7],[43,-5]];
   let id=lane%pts.length;
   if(!init&&roster){
     let best=-1e5;
@@ -1040,7 +1106,7 @@ function seRidgePlan(){
 }
 function seRidgeSpawns(side,lane,init,actors,me){
  const z=-side*70.95,y=seSnowY(z);
- const lanes=[-4.35,4.35,0,-2.14,2.14,11.2,-11.2,17.67,-17.67];
+ const lanes=[-4.35,4.35,0,-2.14,2.14,11.2,-11.2,17.67,-17.67,-14.44];
  let x=lanes[lane%lanes.length];
  if(!init){
   let best=-1e5;
@@ -2575,6 +2641,32 @@ function tune20(g,m) {
 }
 // Apply range, cover and AI difficulty after the hit location. AK heavy
 // rounds improve body hits without crossing the two-headshot threshold.
+function tally40(g,p,dmg=0,kill=false,sniper=false,objective=0) {
+ if(g.mode!==1||!p||g.wait>0||g.winner>=0)return
+ if(g.log40?.round!==g.round)g.log40={round:g.round,rows:new Map()}
+ let row=g.log40.rows.get(p.id)
+ if(!row)g.log40.rows.set(p.id,row={id:p.id,hits:0,k:0,sn:0,obj:0})
+ row.hits+=dmg
+ if(kill){row.k++;if(sniper)row.sn++}
+ if(objective)row.obj=objective
+}
+function award40(g,side,reason) {
+ const rows=g.log40?.round===g.round?g.log40.rows:null
+ let best=null,top=-1
+ const elite=[]
+ for(const p of g.list){
+   const v=rows?.get(p.id)||{id:p.id,hits:0,k:0,sn:0,obj:0}
+   if(v.sn>=2)elite.push([p.id,v.sn])
+   if(p.t!==side)continue
+   const score=v.hits+v.k*100+(v.obj===1?75:v.obj===2?100:0)
+   if(score>top||score===top&&(v.k>best.k||v.k===best.k&&v.id<best.id)){
+     best=v;top=score
+   }
+ }
+ // Keep ids in the packet, resolve nicknames from this match only.
+ elite.sort((a,b)=>b[1]-a[1]||a[0]-b[0])
+ g.award40={round:g.round,side,reason,elite,mvp:best&&{...best,hits:Math.round(best.hits)}}
+}
 function hitLimb39(target,x,y,z){
   const h=y-target.y, crouch=!!target.c
   if(h<(crouch?.36:.68))return true
@@ -2753,11 +2845,15 @@ var blank = () => ({
 });
 
 // src/kit.ts
-function loadBag(slots, role = 0) {
-  const valid = (s) => Number.isInteger(s) && s >= 0 && s <= 8;
-  const a = valid(slots == null ? void 0 : slots[0]) ? slots[0] : role;
-  const b = valid(slots == null ? void 0 : slots[1]) && (slots == null ? void 0 : slots[1]) !== a ? slots[1] : a === 4 ? 5 : 4;
-  return [a, b];
+function loadBag(slots,fallback=0){
+  const valid=id=>Number.isInteger(id)&&id>=0&&id<=8&&id!==2
+  let [a,b]=Array.isArray(slots)?slots:[]
+  if(!valid(a)){
+    a=valid(fallback)?fallback:0
+    if(a===b)a=a===4?0:4
+  }
+  if(!valid(b)||a===b)b=a===4?5:4
+  return [a,b]
 }
 function arcPoint(a,t,out=[]){
   const path=a.track27;
@@ -3107,7 +3203,7 @@ function gearControl(g, p, dt) {
     return;
   }
   const j = i.slot === 1 ? 1 : 0, k = p.bag[j];
-  if (k < 0 || k === void 0) {
+  if (k === 2 || k < 0 || k === void 0) {
     p.hold = 0;
     return;
   }
@@ -3372,6 +3468,76 @@ function heatVapor27(g){
  if(!g.fields.some(c=>c.kind==='vapor27'&&c.life>0))return;
  for(const f of g.fields)if(f.kind==='heat'&&f.life>0)
    vaporBlast27(g,g.list.find(q=>q.id===f.id),{x:f.x,y:f.y+.22,z:f.z},f.r)
+}
+const lastPush40=new WeakMap();
+function fragTargets40(game,p){
+  const devices=game.devices
+  if(!devices?.length)return null
+  const rewind=game.online&&!p.bot?Math.max(0,Math.min(4,Math.round((p.rewind||0)*30)))/30:0
+  let targets=null
+  for(const a of devices){
+    if(a.role!==0||!a.track27||a.age>=a.life)continue
+    const t=Math.max(lastPush40.get(a)??0,a.age-rewind)
+    const center=arcPoint(a,t)
+    ;(targets??=[]).push({a,center,count:0,x:0,y:0,z:0})
+  }
+  return targets
+}
+function fragRay40(targets,x,y,z,dx,dy,dz,limit){
+  let hit,nearest=limit
+  for(const f of targets){
+    const px=f.center[0]-x,py=f.center[1]-y,pz=f.center[2]-z
+    const d=px*dx+py*dy+pz*dz
+    // The centre must also be this side of the wall or actor. A resting
+    // grenade's art can overlap a thin surface by a few centimetres.
+    if(d<=0||d>=limit)continue
+    const gap=.165**2-(px*px+py*py+pz*pz-d*d)
+    if(gap<0)continue
+    const near=Math.max(.001,d-Math.sqrt(gap))
+    if(near>=nearest)continue
+    nearest=near;hit=f
+  }
+  if(!hit)return null
+  hit.count++;hit.x+=dx;hit.y+=dy;hit.z+=dz
+  return nearest
+}
+function pushFrags40(game,targets){
+  for(const f of targets){
+    if(!f.count)continue
+    const a=f.a,t=a.age,life=a.life
+    // The hit test may be rewound, but the grenade must not jump back to
+    // its historical location. Replan from its current position and tangent.
+    const pos=arcPoint(a,t)
+    let t0=0,[x,y,z]=a.from,vx=0,vy=0,vz=0
+    for(const b of a.track27){
+      if(b[0]>t){
+        const dt=b[0]-t0
+        vx=(b[1]-x)/dt;vz=(b[3]-z)/dt
+        vy=(b[2]-y)/dt+10*(dt-2*(t-t0))
+        break
+      }
+      ;[t0,x,y,z]=b
+    }
+    const settled=t>=a.span
+    const magnitude=Math.max(.001,Math.hypot(f.x,f.y,f.z))
+    const strength=(16+Math.min(3,(f.count-1)*.5))/magnitude
+    vx=vx*.44+f.x*strength;vz=vz*.44+f.z*strength
+    vy=vy*.44+f.y*strength+3.6
+    if(settled)vy=Math.max(5.4,vy)
+    // The standard trajectory solver handles slopes, bridges and moving
+    // trains. Offset its relative times onto the existing absolute fuse.
+    const fresh=sePlan27(game,{role:0,from:pos},vx,vy,vz,4-(life-t))
+    for(const b of fresh.track27)b[0]+=t
+    if(t>0)fresh.track27.unshift([t,...pos])
+    fresh.span+=t
+    // A grounded grenade stopped rolling at its old span. Exclude the
+    // time spent at rest from the visual rotation on every client.
+    if(settled)a.rest40=(a.rest40||0)+t-a.span
+    delete a.floor27
+    Object.assign(a,fresh,{life})
+    lastPush40.set(a,t)
+    game.events.push(['clack27',a.id,...pos,0])
+  }
 }
 function reboundCue27(g,a,step){
  const path=a.track27;
@@ -3655,9 +3821,9 @@ function rounds20(p,spawn){
 function finishGun28(id,n){return id===0&&n===1||id===3&&n===2||id===5&&n===3||id===23&&n===4||id===30&&n===5?n:0}
 function exchangePack(actor,pack) {
   if(actor.anchor&&actor.hp)return;
-  const left=actor.bag.map((v,i)=>v<0?-1:pack.bag[i]);
+  const bag40=loadBag(pack.bag);const left=actor.bag.map((v,i)=>v<0?-1:bag40[i]);
   actor.main=pack.w; actor.side=pack.side;actor.paint=finishGun28(pack.w,pack.paint);
-  actor.kit=pack.bag.slice();actor.bag=left;
+  actor.kit=bag40;actor.bag=left;
   actor.mainMods=armMods19(pack.w,pack.mods);
   actor.sideMods=armMods19(pack.side,pack.sideMods);
   actor.mods=actor.mainMods;actor.w=pack.w;
@@ -4425,7 +4591,7 @@ var Nav = class {
     return path;
   }
 };
-var names = ["茉莉", "英格", "白榆", "天狼", "眠鸥", "弥洛", "逐风", "流云", "若星", "海蓝", "松石", "雪松"];
+var names = ["茉莉", "英格", "白榆", "天狼", "眠鸥", "弥洛", "逐风", "流云", "若星", "海蓝", "松石", "雪松", "北辰", "青岚", "寒潮", "余辉", "绯叶", "苍穹", "长风", "晨曦"];
 
 // A centre point on each side of a thin wall can be free while the
 // connecting edge is blocked. Sweep the same square footprint as walk().
@@ -4656,19 +4822,20 @@ var Game = class {
     this.boxes = geometry(map);
     if (!navs.has(map)) navs.set(map, new Nav(this.boxes, map));
     this.nav = navs.get(map);
-    this.points = mode === 2 ? objectives(map) : sites(map);
+    this.points = mode === 2 ? objectives(map) : mode===1 ? bombSites40(map,sites) : sites(map);
     if(mode===2)advanceHill36(this);
     this.remain = [360, 85, 300][mode];seRidgeReset(this);
-    if (fill) for (let n = 0; n < 6; n++) this.add(n, names[n], true, [1, 3, 6, 4, 0, 2][n]);
+    if(fill) for(let id=0;id<(this.mode===1?10:6);id++)this.bot40(id)
   }
-  soloTeams(ally, foe) {
-    if (this.online || this.range || this.explore) return;
-    for (let j = 6; j < Math.min(12, 2 * Math.max(ally + 1, foe)); j++)
-      if (!this.list.some((a) => a.id === j)) this.add(j, names[j], true, [0, 4, 8, 2, 3, 1][j - 6]);
-    this.training = foe === 0;
-    if (this.training) this.mode = 0;
-    this.list = this.list.filter((p) => !p.bot || (p.t === 0 ? p.id > 0 && p.id <= ally * 2 : p.id < foe * 2));
+  bot40(id){
+    return this.add(id,names[id],true,[1,3,6,4,0,2,0,4,8,2,3,1,5,2,1,8,4,6,3,0][id])
   }
+  soloTeams(ally,foe){
+ if(this.online||this.range||this.explore)return
+ const size=Math.max(1,Math.min(10,Number.isInteger(foe)?foe:Number.isInteger(ally)?ally+1:3))
+ this.list=this.list.filter(a=>!a.bot||a.id>0&&a.id<2*size)
+ for(let id=1;id<size*2;id++)if(!this.list.some(a=>a.id===id))this.bot40(id)
+}
   add(id, name, bot = false, w = 0, paint2 = 0, role = bot ? [0, 1, 2, 3, 1, 0][id] : 0, side = 10, bag, mods, bladeSkin = 0, sideMods20) {
     let old = this.list.find((p2) => p2.id === id), p = player(id, name, id % 2, bot, w, paint2, bladeSkin);
     this.list = this.list.filter((q) => q.id !== id);
@@ -4690,15 +4857,14 @@ var Game = class {
     return p;
   }
   drop(id) {
-    if (this.fill) this.add(id, names[id], true, [1, 3, 6, 4, 0, 2][id]);
+    if (this.fill) this.bot40(id);
     else this.list = this.list.filter((p) => p.id !== id);
   }
   spawn(p, init = false) {
     p.cut151=null;
     const baseY = this.map === 4 ? 3.2 : 0;
     const l = p.id >> 1, s = ((this.map===8 || (this.map === 9 || this.map === 3 || this.map === 6 || this.map === 7)) && this.mode === 1 ? p.t !== this.attack : p.t) ? -1 : 1;
-    const entries = this.map === 3 ? s > 0 ? [16.8, -8.35, 5.5, 11, 8.36] : [-5.45, 9.6, 20.4, -8.45, 13.3] : [0, 6.6, -6.5, 14, -14];
-    entries.push((entries[0] + entries[2]) / 2);
+    const entries = lanes40(this.map,s);
     let X2 = entries[l % entries.length];
     if (!init && this.map!==8 && this.map!==7 && this.map!==9) {
       let best = -1e6;
@@ -4830,7 +4996,7 @@ var Game = class {
     const x = p.x, y = eye(p), z = p.z;
     let points = 0;
     const snap = this.online && !p.bot ? this.history[Math.min(4, Math.round(p.rewind * 30))] : null;
-    const special20=specialImpact20(p,g);
+    const special20=specialImpact20(p,g);const targets40=fragTargets40(this,p);
     for (let f = 0; f < g.pellets; f++) {
       let rr = f===0&&i.aim&&p.mods?.[5]===17?0:Math.sqrt(Math.random()) * spread, angle = Math.random() * 6.283;
       const a = p.yaw + Math.sin(angle) * rr, h = p.pitch + Math.cos(angle) * rr;
@@ -4856,6 +5022,7 @@ var Game = class {
         D = result.end;
         points = Math.max(points, result.value);
       }
+      if(targets40){const hit=fragRay40(targets40,x,y,z,dx,dy,dz,D);if(hit!==null){D=hit;enemy=null;}}
       recordImpact20(special20,x,y,z,dx,dy,dz,D,rr);
       ends.push([round(x + dx * D), round(y + dy * D), round(z + dz * D)]);
       if (enemy && enemy.guard <= 0) {
@@ -4877,6 +5044,7 @@ var Game = class {
         hits.set(enemy, d);
       }
     }
+    if(targets40)pushFrags40(this,targets40);
     this.events.push(["f", p.id, p.w, ends,[round(x),round(y),round(z)],p.mods?.[5]||0]);
     if (this.range) {
       this.range.record(points);
@@ -4887,6 +5055,7 @@ var Game = class {
   }
   damage(p, o, m, source) {
     if(o.hp<=0||(!m.blast29&&(o.guard>0||o.t===p.t)))return;
+    if(o.t!==p.t)tally40(this,p,Math.min(o.hp,m.d),m.d>=o.hp,guns[source]?.type===2);
     o.hp = Math.max(0, o.hp - m.d);
     this.hitMemory19(o,p,m.d);
     o.hurt = 4.8;
@@ -5167,7 +5336,8 @@ var Game = class {
     this.finish = this.time;
   }
   roundOver(t, text) {
-    if (this.wait > 0) return;
+    if (this.wait > 0||this.winner>=0) return;
+    award40(this,t,text);
     this.score[t]++;
     this.lastText = text;
     if (this.score[t] >= 4) this.end(t, text);
@@ -5200,11 +5370,11 @@ var Game = class {
           if (p.e >= 1-1e-9) {
             p.e = 0;
             if (this.plant < 0) {
-              this.plant = spot;
+              tally40(this,p,0,false,false,1);this.plant = spot;
               this.fuse = this.map===9&&this.plant===2?64:32;
               this.events.push(["r", this.attack, "已下包"]);
             } else {
-              this.roundOver(1 - this.attack, "已拆包");
+              tally40(this,p,0,false,false,2);this.roundOver(1 - this.attack, "已拆包");
               return;
             }
           }
@@ -5355,7 +5525,7 @@ var Game = class {
       score: this.score,
       remain: round(this.remain),
       time: round(this.time),
-      round: this.round,
+      round: this.round,...(this.award40?.round===this.round?{award40:this.award40}:{}),
       attack: this.attack,
       plant: this.plant,
       fuse: round(this.fuse),
@@ -5766,7 +5936,7 @@ class Hub {
     else {
       if(!r2.open&&!r2.ranked){
         const game34=r2.game;
-        if(!game34.remote21&&!game34.list.some(a=>a.id!==p.slot&&a.t===p.slot%2)){
+        if(!game34.remote21&&(r2.mode===1||!game34.list.some(a=>a.id!==p.slot&&a.t===p.slot%2))){
           game34.add(p.slot,"替补 · "+(p.slot+1),true,0);
         }else game34.drop(p.slot);
         r2.motion=true;
@@ -5794,6 +5964,7 @@ class Hub {
       g.add(p.slot, p.name, false, p.w, p.paint, 0, p.side, p.bag, p.mods, p.skin21||0,p.sideMods).grade29=p.grade29||{};
       p.seq=0; p.timeline21=null; p.active = Date.now();
     }
+    balance40(g);
     for (const p of r2.members)
       push(p, { op: "start", ...(!r2.open&&!r2.ranked&&r2.match?{private34:{code:r2.code,match:r2.match,host:r2.members[0]===p}}:{}), map: r2.map, mode: r2.mode, difficulty:g.difficulty, slot: p.slot, looks30:Object.fromEntries(r2.members.map(player=>[player.slot,(function validLook30(v){return Number.isInteger(v)&&v>=0&&v<156?v:0})(player.look30)])), s: g.state(), ranked: r2.ranked });
   }
