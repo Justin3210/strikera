@@ -292,7 +292,7 @@ setInterval(service,500).unref();
 setInterval(()=>{channel?.send('[-1,0]')},4500).unref();
 setInterval(()=>{if(hub.rooms.size)hub.advance();else hub.lastTime=Date.now()},1000/30).unref();
 setInterval(()=>{for(const p of online.values())if(Date.now()-p.last>45000)p.ws.terminate()},5000).unref();
-const allowed=new Set(['auth','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start','stop34','return38']);
+const allowed=new Set(['auth','ack45','forget','watch','logout','portal','avatar','reply','hub','paint','join','roomEdit','seat','invite','roster','start','stop34','return38']);
 function packet(p,raw,bin){
   if(bin||p.detached||!online.has(p.id))return;
   const t=Date.now();
@@ -327,7 +327,7 @@ function direct29(req,socket,head){
     const id=++counter;
     const p={ws,id,room:'',last:Date.now(),epoch:Date.now(),actions:0,count:0,bulk:0,floodAt:Date.now(),seq:0,emit21:m=>emit(p,m)};
     online.set(id,p);hub.clients.add(p);
-    emit(p,{op:'hello',version:21,release:29,arsenal34:33,ammo35:2,looks36:1,rocks37:1,revision38:1,revision39:1,revision40:1,revision42:1,revision44:1,route:'railway',region});
+    emit(p,{op:'hello',version:21,release:29,arsenal34:33,ammo35:2,looks36:1,rocks37:1,revision38:1,revision39:1,revision40:1,revision42:1,revision44:1,revision45:1,route:'railway',region});
     if(configured){
       if(!channel){again=0;connect()}
       const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']?.split(',').at(-1)||socket.remoteAddress).trim();
