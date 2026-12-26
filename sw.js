@@ -48,4 +48,4 @@
     e.respondWith(doc)
     e.waitUntil(doc.then(()=>write).catch(()=>{}))
   })
-})("9C8995","c5a3e059dc51a945ea1e086fc3485aeaadf8d079341112e009a89aeb52c49d55");
+})("04B88F","ce0be367cc73af2827ccbb1ec87fbddea88c212cccc4c8108d9be7e3e146813b");
