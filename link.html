@@ -19,11 +19,12 @@ a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opac
 <body><main><header><b>STRIKE<i>ERA</i></b>V29 / NETWORK</header>
 <section><h1>联机检测</h1><span id="time"></span></section>
 <p id="host"></p>
-<article id="sa"><div><h2>站内线路 · 首选</h2><output id="site">待检测</output></div><small id="siteText">通过游戏网站连接服务器</small></article>
-<article><div><h2 id="directTitle">直连线路 · 备用</h2><output id="direct">待检测</output></div><small id="directText">直接连接游戏服务器</small></article>
+<article id="ha"><div><h2>香港直连</h2><output id="hk">待检测</output></div><small id="hkText">检测香港对局服务器</small></article>
+<article id="sa"><div><h2>站内线路</h2><output id="site">待检测</output></div><small id="siteText">通过游戏网站连接服务器</small></article>
+<article><div><h2 id="directTitle">原直连线路</h2><output id="direct">待检测</output></div><small id="directText">直接连接游戏服务器</small></article>
 <p id="tip" role="status">正在检测当前网络。</p>
 <nav><button id="run" type="button">开始检测</button><a id="play" href="./">进入游戏</a></nav>
-<footer>游戏 V29 使用联机协议 21。每条线路需收到协议 21、发布版本至少为 29 的握手和 3 次心跳回复才算通过。只检测网络，不登录、不注册、不读取游戏存档。</footer>
+<footer>游戏 V29 使用联机协议 21。每条线路需收到协议 21、发布版本至少为 29 的握手和 5 次心跳回复才算通过。只检测网络，不登录、不注册、不读取游戏存档。</footer>
 <noscript>请启用 JavaScript 后再测试。</noscript></main>
 <script>
 'use strict';
@@ -32,8 +33,8 @@ const local=location.protocol==='file:',github=/(^|\.)github\.io$/i.test(locatio
 const inside=location.origin==='https://strikera.pages.dev';
 if(!inside)$('directTitle').textContent='直连线路';
 const endpoint='wss://strike-era.justinfydxyz.workers.dev/ws?v=21';
-$('sa').hidden=!inside;$('play').hidden=local;
-$('host').textContent=local?'本机检测只能测试原直连。发布到游戏网站后，可在网址末尾加 /link.html 同时测试两条线路。':github?'当前为 GitHub Pages，只有原直连线路。':inside?location.host:'请用 HTTPS 打开游戏网站以测试站内线路。';
+$('ha').hidden=$('sa').hidden=!inside;$('play').hidden=local;
+$('host').textContent=local?'本机检测只能测试原直连。发布到游戏网站后，可在网址末尾加 /link.html 同时测试三条线路。':github?'当前为 GitHub Pages，只有原直连线路。':inside?location.host:'请用 HTTPS 打开游戏网站以测试站内线路。';
 async function binding(){
   const ac=new AbortController(),id=setTimeout(()=>ac.abort(),5500);
   try{
@@ -74,15 +75,16 @@ function test(key,url){
       if(!hello){
         if(j?.op!=='hello')return end(false,'没有收到游戏握手');
         if(j.version!==21||!(j.release>=29))return end(false,'游戏 V29 需要协议 21，服务器发布版本需达到 29。');
+        if(key==='hk'&&(j.route!=='hk'||j.region!=='hk'||j.hkReady!==1||j.revision46!==1||j.arsenal34!==33))return end(false,'香港对局服务未就绪');
         handshake=elapsed();hello=true;clearTimeout(limit);
         limit=setTimeout(()=>end(false,'握手成功，心跳回复超时'),6500);
         detail.textContent='协议 21 握手成功，正在测试心跳…';ping();return;
       }
       if(j?.op==='pong'&&tick!==0&&j.at===tick){
         tick=0;samples.push(Math.round(performance.now()-sent));
-        if(samples.length===3){
-          const median=[...samples].sort((a,b)=>a-b)[1];
-          end(true,'协议 21 握手 '+handshake+' ms · 心跳 3/3 · 延迟中位数 '+median+' ms')
+        if(samples.length===5){
+          const median=[...samples].sort((a,b)=>a-b)[2];
+          end(true,'协议 21 握手 '+handshake+' ms · 心跳 5/5 · 中位数 '+median+' ms · 最高 '+Math.max(...samples)+' ms')
         }else next=setTimeout(ping,350);
       }
     };
@@ -94,11 +96,11 @@ async function run(){
   $('time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
   $('tip').textContent='请保持页面打开，检测最多约 15 秒。';
   try{
-    const [s,d,b]=await Promise.all([inside?test('site','wss://'+location.host+'/ws?v=21'):null,test('direct',endpoint),inside?binding():null]);
+    const [h,s,d,b]=await Promise.all([inside?test('hk','wss://43.225.57.153/ws?v=21'):null,inside?test('site','wss://'+location.host+'/ws?v=21'):null,test('direct',endpoint),inside?binding():null]);
     let t;
     if(!s)t=(d.ok?'原直连在当前网络可用。':'原直连未通过。建议换手机热点再测一次。')+(local?' 本地文件与网站的来源不同，请以网站复测为准。':github?' 要启用站内线路，请使用已绑定 GAME 的 Cloudflare Pages 网址。':'');
-    else if(s.ok)t=d.ok?'两条线路均通过。V29 优先使用站内线路。':'站内线路通过，可以进入游戏。备用直连失败不影响站内连接。';
-    else if(d.ok)t='站内连接未通过，备用直连可用。游戏会自动尝试直连。';
+    else if(h.ok)t='香港直连可用。进入游戏时会重新测速并选择线路。';
+    else if(s.ok||d.ok)t='香港直连未通过。新连接会自动选择可用的原线路。';
     else if(s.hello)t='站内已握手，但心跳不稳定。请换一个网络复测。';
     else t=({
       unbound:'站内尚未绑定。请在 Pages 的生产环境添加服务绑定 GAME → strike-era，再重新部署网站。',
