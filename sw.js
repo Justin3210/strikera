@@ -8,7 +8,7 @@
   async function remember(copy){
     if(copy.status!==200||copy.redirected||!copy.headers.get('content-type')?.includes('text/html'))return
     const body=await copy.arrayBuffer()
-    if(body.byteLength>1300000)return
+    if(body.byteLength>2000000)return
     const sum=await self.crypto.subtle.digest('SHA-256',body)
     if(Array.from(new Uint8Array(sum),b=>b.toString(16).padStart(2,'0')).join('')!==expected)return
     const store=await caches.open(cacheName)
@@ -48,4 +48,4 @@
     e.respondWith(doc)
     e.waitUntil(doc.then(()=>write).catch(()=>{}))
   })
-})("9DC5FB","b61eb7226637dac317705aa850fdd201dfe041db15544bcb0fa40460ba323bd9");
+})("7F1DF3","52c986bd0ba8f14a6c1b1d48e9f709526c1312ed66ed802cb53f2626c74a4f06");

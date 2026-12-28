@@ -62,10 +62,10 @@ async function run(){
     } finally {reader.cancel().catch(()=>{})}
     result(0,true,'HTTP '+res.status)
     const version=html.match(/<title>[^<>]*(V[0-9]+)<\/title>/i)?.[1]
-    const right=version==='V29'&&html.includes('name="game-revision" content="9DC5FB"'),address=html.includes('wss://43.225.57.153/ws?v=21')&&html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
-    result(1,right,right?'V29.18 · 9DC5FB':'版本不一致')
+    const right=version==='V29'&&html.includes('name="game-revision" content="7F1DF3"'),address=html.includes('wss://43.225.57.153/ws?v=21')&&html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
+    result(1,right,right?'V29.19 · 7F1DF3':'版本不一致')
     result(2,address,address?'三线择优 · 协议 21':'未找到新版线路')
-    msg.textContent=right&&address?'V29.18 已配置三条线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
+    msg.textContent=right&&address?'V29.19 已配置三条线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
   }catch(error){
     result(0,false,ctrl.signal.aborted?'超时':'未完成')
     outs[1].textContent=outs[2].textContent='未检测'
