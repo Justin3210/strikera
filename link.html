@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101816">
 <link rel="icon" href="data:,">
-<title>裂空 V31 · 联机检测</title>
+<title>裂空 V32 · 联机检测</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101816;color:#f1f3ee;font:15px/1.6 system-ui,-apple-system,sans-serif}main{max-width:620px;margin:auto;padding:clamp(20px,6vh,68px) clamp(16px,5vw,30px)}header,section,nav,article>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
 header{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:1px;color:#afbbb5}header b{font:italic 1000 22px/1 Arial,sans-serif;letter-spacing:-1px;color:#fff}i{color:#ffac6e}
@@ -16,7 +16,7 @@ output{color:#ffbf8d;font-weight:700;text-align:right;font-size:14px}output.ok{c
 button,a{display:block;flex:1;font:bold 15px/1.4 system-ui,sans-serif;cursor:pointer;color:#14211d;background:#ffb579;padding:13px 8px;border:1px solid #ffb579;border-radius:6px;text-align:center;text-decoration:none}
 a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opacity:.55}footer{font-size:12px;color:#a0b1a9;margin:24px 0 0;border-top:1px solid #36463f;padding-top:14px}[hidden]{display:none!important}
 </style></head>
-<body><main><header><b>STRIKE<i>ERA</i></b>V31 / NETWORK</header>
+<body><main><header><b>STRIKE<i>ERA</i></b>V32 / NETWORK</header>
 <section><h1>联机检测</h1><span id="time"></span></section>
 <p id="host"></p>
 <article id="ha"><div><h2>香港直连</h2><output id="hk">待检测</output></div><small id="hkText">检测香港对局服务器</small></article>
@@ -24,7 +24,7 @@ a{background:transparent;color:#f1f3ee;border-color:#587466}button:disabled{opac
 <article><div><h2 id="directTitle">原直连线路</h2><output id="direct">待检测</output></div><small id="directText">直接连接游戏服务器</small></article>
 <p id="tip" role="status">正在检测当前网络。</p>
 <nav><button id="run" type="button">开始检测</button><a id="play" href="./">进入游戏</a></nav>
-<footer>游戏 V31 使用联机协议 21。每条线路需收到协议 21、发布版本至少为 29 的握手和 5 次心跳回复才算通过。只检测网络，不登录、不注册、不读取游戏存档。</footer>
+<footer>游戏 V32 使用联机协议 21。每条线路需收到协议 21、发布版本至少为 29 的握手和 5 次心跳回复才算通过。只检测网络，不登录、不注册、不读取游戏存档。</footer>
 <noscript>请启用 JavaScript 后再测试。</noscript></main>
 <script>
 'use strict';
@@ -74,7 +74,7 @@ function test(key,url){
       }
       if(!hello){
         if(j?.op!=='hello')return end(false,'没有收到游戏握手');
-        if(j.version!==21||!(j.release>=29))return end(false,'游戏 V31 需要协议 21，服务器发布版本需达到 29。');
+        if(j.version!==21||!(j.release>=29))return end(false,'游戏 V32 需要协议 21，服务器发布版本需达到 29。');
         if(key==='hk'&&(j.route!=='hk'||j.region!=='hk'||j.hkReady!==1||j.revision46!==1||j.arsenal34!==33))return end(false,'香港对局服务未就绪');
         handshake=elapsed();hello=true;clearTimeout(limit);
         limit=setTimeout(()=>end(false,'握手成功，心跳回复超时'),6500);
