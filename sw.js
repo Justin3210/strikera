@@ -1,51 +1,81 @@
-(function sw32(revision,expected){
-  const scope=new URL(self.registration.scope)
-  const home=new URL('index.html',scope)
-  const cacheName='strike:home32:'+scope.pathname
-  let save
-  // Do not cache partial documents, errors, redirects or unverified shells.
-  // A newer release is always allowed to come through the network first.
-  async function remember(copy){
-    if(copy.status!==200||copy.redirected||!copy.headers.get('content-type')?.includes('text/html'))return
-    const body=await copy.arrayBuffer()
-    if(body.byteLength>2000000)return
-    const sum=await self.crypto.subtle.digest('SHA-256',body)
-    if(Array.from(new Uint8Array(sum),b=>b.toString(16).padStart(2,'0')).join('')!==expected)return
-    const store=await caches.open(cacheName)
-    const head=new Headers(copy.headers)
-    for(const k of ['content-encoding','content-length','content-range','set-cookie','vary'])head.delete(k)
-    head.set('X-Game-Version',revision)
-    await store.put(home.href,new Response(body,{headers:head}))
+// STRIKERA_53 7DA148 a2c686c28b6fdc7953efa65fd3f1a961001a80f769228bf902c2fb8b2c3e132a
+async function stage53(scope,tag,sha,copy){
+  const home=new URL('index.html',scope).href
+  const store=await caches.open('strike:home32:'+scope.pathname)
+  const previous=await store.match(home)
+  if(previous?.headers.get('X-Game-Version')===tag)return
+  const fresh=async(url)=>{
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000)
+    try{
+      const r=await fetch(url,{cache:'no-store',redirect:'error',credentials:'omit',signal:ctl.signal})
+      if(r.status!==200)throw Error('unavailable')
+      return {headers:r.headers,bytes:await r.arrayBuffer()}
+    }finally{clearTimeout(timer)}
   }
-  async function install(){
-    if(!save)save=(async()=>{
-      if((await (await caches.open(cacheName)).match(home.href))?.headers.get('X-Game-Version')===revision)return
-      await remember(await fetch(scope.href,{cache:'reload',credentials:'omit',redirect:'error'}))
-    })().catch(()=>{}).finally(()=>{save=null})
-    return save
+  const check=async(bytes,hash)=>{
+    const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+    if(Array.from(sum,b=>b.toString(16).padStart(2,'0')).join('')!==hash)throw Error('release mismatch')
   }
+  const {bytes,headers}=copy?{bytes:await copy.arrayBuffer(),headers:copy.headers}:await fresh(new URL('?se53='+tag,scope))
+  if(!headers.get('content-type')?.includes('text/html')||bytes.byteLength>2000000)throw Error('not a shell')
+  await check(bytes,sha)
+  // Keep an installed offline game playable across a runtime upgrade. Only
+  // migrate parts that were already on disk, never preload unvisited maps.
+  if(previous){
+    const paths=s=>JSON.parse(s.match(/\}\)\(window,window\.SE_INDEX,(\{[^\n]+\})\);/)?.[1]||'{}')
+    const parts=await caches.open('strike:parts32:'+scope.pathname)
+    const urls=new Set((await parts.keys()).map(x=>x.url))
+    const old=paths(await previous.text()),html=new TextDecoder().decode(bytes),next=paths(html)
+    const info=JSON.parse(html.match(/window\.SE_INDEX=(.*);/)?.[1]||'{}')
+    for(const [k,path] of Object.entries(next)){
+      if(!old[k]||old[k]===path||!urls.has(new URL(old[k],scope).href))continue
+      const url=new URL(path,scope)
+      if(!/^se8\/[a-f0-9]{24}-0\.bin$/.test(path)||urls.has(url.href))continue
+      const asset=await fresh(url)
+      await check(asset.bytes,info.files[k][1])
+      await parts.put(url.href,new Response(asset.bytes,{headers:{'Content-Type':'application/octet-stream'}}))
+    }
+  }
+  const head=new Headers(headers)
+  for(const k of ['content-encoding','content-length','content-range','set-cookie','vary'])head.delete(k)
+  head.set('X-Game-Version',tag)
+  await store.put(home,new Response(bytes,{headers:head}))
+}
+(function worker53(tag,sha){
+  const scope=new URL(self.registration.scope),home=new URL('index.html',scope)
+  let saving
+  const stage=()=>saving??=(stage53(scope,tag,sha).catch(()=>{}).finally(()=>{saving=null}))
   self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
-  self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),install()])))
-  self.addEventListener('message',e=>{if(e.data?.op==='store-home32')e.waitUntil(install())})
+  self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),stage()])))
+  self.addEventListener('message',e=>{if(e.data?.op==='store-home32')e.waitUntil(stage())})
   self.addEventListener('fetch',e=>{
     const r=e.request
-    if(r.method!=='GET'||r.mode!=='navigate'||r.headers.has('Range'))return
+    if(r.method!=='GET'||r.mode!=='navigate'||r.headers.has('range'))return
     const url=new URL(r.url)
     if(url.origin!==scope.origin||![scope.pathname,home.pathname].includes(url.pathname))return
-    let write
-    const fallback=async err=>{
-      try{
-        const hit=await (await caches.open(cacheName)).match(home.href)
-        if(hit)return hit
-      }catch{}
-      return err||Response.error()
+    const cached=async()=>{
+      try{return await(await caches.open('strike:home32:'+scope.pathname)).match(home.href)}catch{}
     }
-    const doc=fetch(r,{cache:'no-cache'}).then(resp=>{
-      if(resp.ok)write=remember(resp.clone()).catch(()=>{})
-      if(resp.status>=500)return fallback(resp)
-      return resp
-    }).catch(()=>fallback())
+    let write
+    const run=async()=>{
+      // An explicit, already checked app upgrade may reuse the verified bytes.
+      const target=url.searchParams.get('se53')
+      if(target){
+        const hit=await cached()
+        if(hit&&hit.headers.get('X-Game-Version')===target)return hit
+      }
+      // Old iOS shortcuts can contain a superseded version in their query.
+      // Never send that query back to an edge that may still cache it.
+      const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),18000)
+      try{
+        const response=await fetch(scope.href,{cache:'no-store',credentials:'omit',redirect:'error',signal:ctl.signal})
+        if(response.status!==200||!response.headers.get('content-type')?.includes('text/html'))return await cached()||response
+        write=stage53(scope,tag,sha,response.clone()).catch(()=>{})
+        return response
+      }catch{return await cached()||Response.error()}finally{clearTimeout(timer)}
+    }
+    const doc=run()
     e.respondWith(doc)
     e.waitUntil(doc.then(()=>write).catch(()=>{}))
   })
-})("BBC628","80473abc805fca09aa1da0b8bdf64a68ce5ac5fdd4e35f80c7d08389e7b501e8");
+})("7DA148","a2c686c28b6fdc7953efa65fd3f1a961001a80f769228bf902c2fb8b2c3e132a");
