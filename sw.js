@@ -1,4 +1,4 @@
-// STRIKERA_53 33FBAB 545cd5df7e8aa63401584b468886d7a751cc81207e50690cfac120b60a7a8f5a
+// STRIKERA_53 BCCE15 3b8edf0ac36a1ea56e5f41e97b75e73e8910362a1bbf839f37dccd67de24fee5
 async function stage53(scope,tag,sha,copy){
   const home=new URL('index.html',scope).href
   const store=await caches.open('strike:home32:'+scope.pathname)
@@ -78,4 +78,4 @@ async function stage53(scope,tag,sha,copy){
     e.respondWith(doc)
     e.waitUntil(doc.then(()=>write).catch(()=>{}))
   })
-})("33FBAB","545cd5df7e8aa63401584b468886d7a751cc81207e50690cfac120b60a7a8f5a");
+})("BCCE15","3b8edf0ac36a1ea56e5f41e97b75e73e8910362a1bbf839f37dccd67de24fee5");
