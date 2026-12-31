@@ -62,8 +62,8 @@ async function run(){
     } finally {reader.cancel().catch(()=>{})}
     result(0,true,'HTTP '+res.status)
     const version=html.match(/<title>[^<>]*(V[0-9]+)<\/title>/i)?.[1]
-    const right=version==='V33'&&html.includes('name="game-revision" content="AB22C1"'),address=html.includes('wss://43.225.57.153/ws?v=21')&&html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
-    result(1,right,right?'V33 · AB22C1':'版本不一致')
+    const right=version==='V33'&&html.includes('name="game-revision" content="4725B9"'),address=html.includes('wss://43.225.57.153/ws?v=21')&&html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
+    result(1,right,right?'V33 · 4725B9':'版本不一致')
     result(2,address,address?'三线择优 · 协议 21':'未找到新版线路')
     msg.textContent=right&&address?'V33 已配置三条线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
   }catch(error){
