@@ -1,4 +1,4 @@
-// STRIKERA_53 BCCE15 3b8edf0ac36a1ea56e5f41e97b75e73e8910362a1bbf839f37dccd67de24fee5
+// STRIKERA_53 AB22C1 89e48e341abef634b465cb963f34b081d0c732650956eb93095d44d1dccc04f3
 async function stage53(scope,tag,sha,copy){
   const home=new URL('index.html',scope).href
   const store=await caches.open('strike:home32:'+scope.pathname)
@@ -78,4 +78,4 @@ async function stage53(scope,tag,sha,copy){
     e.respondWith(doc)
     e.waitUntil(doc.then(()=>write).catch(()=>{}))
   })
-})("BCCE15","3b8edf0ac36a1ea56e5f41e97b75e73e8910362a1bbf839f37dccd67de24fee5");
+})("AB22C1","89e48e341abef634b465cb963f34b081d0c732650956eb93095d44d1dccc04f3");

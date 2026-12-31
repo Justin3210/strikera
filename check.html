@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1621">
-<title>裂空 V32 · 网络检测</title>
+<title>裂空 V33 · 网络检测</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#09141d;color:#f2f7fc;font:15px/1.55 system-ui,sans-serif}
@@ -26,7 +26,7 @@ small{display:block;color:#94afc3;font-size:12px;margin-top:15px}
 @media(max-height:480px) and (min-width:660px){main{max-width:960px;display:grid;grid-template-columns:1.3fr 1fr;gap:0 26px;padding-top:12px}header{grid-column:1/-1}h1{margin-top:8px;font-size:22px}aside{margin:0;border:none}ul{margin:8px 0}li{padding:6px 0;min-height:38px}#msg{margin-bottom:7px;min-height:30px}p{margin:3px 0 8px}}
 </style></head>
 <body><main>
-<header><b>STRIKE<i>ERA</i></b>V32 · PAGES</header>
+<header><b>STRIKE<i>ERA</i></b>V33 · PAGES</header>
 <section><h1>网络检测</h1><p id="host"></p>
 <ul><li>游戏首页<output>等待</output></li><li>网页版本<output>等待</output></li><li>联机地址<output>等待</output></li></ul>
 <p id="msg" role="status">正在检测，请保持页面打开。</p>
@@ -34,7 +34,7 @@ small{display:block;color:#94afc3;font-size:12px;margin-top:15px}
 <aside><strong>单机游戏</strong>
 <p>可选择 V29.17 的独立文件 V29.html。文件只在本机校验。</p>
 <label class="pick">打开本地版<input id="pick" type="file" aria-label="选择 V29.html"></label><p role="status" id="note"></p>
-<small>本页抽查首页开头的版本和服务器地址。游戏 V32 使用协议 21。</small>
+<small>本页抽查首页开头的版本和服务器地址。游戏 V33 使用协议 21。</small>
 <p><a href="./link.html">检测联机和延迟</a></p>
 <noscript>请在浏览器中启用 JavaScript。</noscript></aside>
 </main><script>
@@ -62,10 +62,10 @@ async function run(){
     } finally {reader.cancel().catch(()=>{})}
     result(0,true,'HTTP '+res.status)
     const version=html.match(/<title>[^<>]*(V[0-9]+)<\/title>/i)?.[1]
-    const right=version==='V32'&&html.includes('name="game-revision" content="BCCE15"'),address=html.includes('wss://43.225.57.153/ws?v=21')&&html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
-    result(1,right,right?'V32 · BCCE15':'版本不一致')
+    const right=version==='V33'&&html.includes('name="game-revision" content="AB22C1"'),address=html.includes('wss://43.225.57.153/ws?v=21')&&html.includes('window.RIFT_SITE_WS =')&&html.includes('wss://strikera.pages.dev/ws?v=21')&&html.includes('wss://strike-era.justinfydxyz.workers.dev/ws?v=21')
+    result(1,right,right?'V33 · AB22C1':'版本不一致')
     result(2,address,address?'三线择优 · 协议 21':'未找到新版线路')
-    msg.textContent=right&&address?'V32 已配置三条线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
+    msg.textContent=right&&address?'V33 已配置三条线路自动测速。请打开联机检测，查看实际握手和延迟。':'首页没有加载新版线路配置，请刷新后重试。'
   }catch(error){
     result(0,false,ctrl.signal.aborted?'超时':'未完成')
     outs[1].textContent=outs[2].textContent='未检测'
